@@ -30,6 +30,11 @@ export class Game {
     this.date = date;
     this.runSeed = String(runSeed);
     this.character = Math.max(0, Math.min(CONFIG.characters.length - 1, character | 0));
+    /**
+     * The character's skin (Endringsprompt 8). Set by main.js after the game is made, read only by the drawing,
+     * the HUD and the leaderboard – never by the game logic, so a skin can never change a round.
+     */
+    this.skin = 0;
     // «Dagens vakt» (the same for everyone all day): the structure of the shift – when the bosses come (fixed in
     // config), when and which events come, the difficulty curve (config), where the energy drink and «Sky-synk»
     // appear, and when and where the urgent case comes.

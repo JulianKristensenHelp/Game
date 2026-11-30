@@ -1,5 +1,81 @@
 # Endringslogg
 
+## Versjon 7.4 – 30. november 2026 (endringsprompt 8)
+
+Bygget på versjon 7.3. Ingenting av det den andre utvikleren har laget, er endret. Skins er bare utseende.
+
+### 1. Filene i skinpakken
+- Alle 32 bildene ligger i `assets/skins/`, med samme mappestruktur som skinpakken. De er kopiert byte for byte og
+  kontrollert med filhash. Alle figurene er 32 × 32 og alle portrettene 64 × 64.
+- Skinnene er koblet til karakterene etter tabellen i prompten (`CONFIG.characters[].skins`, `person`,
+  `skinFolder`).
+- `skin0_standard` er karakterens vanlige utseende.
+  - Jin, Julian og Odyssefs: kontrollert piksel for piksel, likt de gamle bildene.
+  - Johannes: ny frisyre, 128 piksler endret i figuren og 711 i portrettet.
+- De gamle bildene i `assets/karakterer/` er fjernet. Bildeadressene har nytt versjonsnummer
+  (`characterArtVersion: 4`), så ingen nettleser viser en gammel kopi.
+
+### 2. Skin-valg i karaktervalget
+Karaktervalget er bygget om etter mønster fra Super Smash Bros. Ultimate:
+- En rad med de fire karakterene, hver i sin valgte skin og med ramme rundt den markerte.
+- Den markerte karakteren vises stort (portrettet 3 ganger, heltallsskalert), med figuren som går på stedet og med
+  navn, tittel, startvåpen og bonus.
+- Under står skin-raden: ◀, fire miniatyrer der den valgte er markert, ▶, og «Skin 3 av 4: Keeper».
+
+Kontrollene er som i prompten:
+
+| Handling | Tastatur | Mus og touch |
+| --- | --- | --- |
+| Velg karakter | ← → eller 1–4 | Klikk eller trykk på portrettet |
+| Bytt skin | ↑ ↓ eller Q / E | Miniatyr eller pilene; sveip sideveis på det store portrettet (touch) |
+| Start | Enter eller mellomrom | «Start vakt» |
+
+- Byttet går i ring.
+- **Endret oppførsel:** 1–4 og klikk på et portrett velger nå bare karakteren. Før startet de vakta med en gang.
+  Det måtte endres for at man skal kunne bytte skin etterpå.
+- **Effekt ved bytte:** portrettet glir inn fra siden og blinker hvitt, og navnet spretter fram. Det er et kort
+  klikk ved bytte og en tydeligere lyd ved start (nye lyder `skin` og `confirm`), når lyden er på.
+- **Reduserte blinkeffekter:** bare navnet tones inn, uten gliding og hvitt blink.
+- Skinnen huskes lokalt per karakter, og sist valgte karakter er forhåndsvalgt. Første gang er alle på Standard.
+- På mobil står de fire karakterene i én rad og scenen er mindre, så alt får plass.
+
+### 3. Skinnene i spillet
+- Skinnen brukes på figuren, på portrettet ved energibaren, på slutt-skjermen og på topplisten.
+- **Topplisten:** serveren har ny kolonne `skin`, som legges til automatisk i eksisterende databaser. Den lagres per
+  innslag, og en ugyldig verdi blir Standard. Figuren ved navnet vises i riktig skin.
+- **Matrix-animasjonen** viser ikke spillerfiguren selv. Figuren bak tegnes av spillet, med skinnen.
+- **Gangsyklus:** alle 16 lages ved oppstart, etter de samme reglene som før. Det er 16 små lerreter, så ingenting
+  lages midt i en runde, og ingen gamle bilder ligger igjen.
+  - Alle 16 figurene har det samme beinområdet (rad 27–30, kolonne 11–20).
+  - Alt tilbehør (hatter, ugla, lyssverdet, alveluen) sitter over rad 27 og følger med i hoppet.
+  - Kontrollert piksel for piksel: bilde 0 er originalen, og hode, overkropp og tilbehør er identiske i alle
+    gangbildene for alle 16 skins.
+- **Forhåndsvisningen** (`?debug=karakterer`) viser alle 16 skins. For hver skin vises portrett, stående figur,
+  animert gangsyklus og gangbilde 2 og 4.
+- **Rettferdighet:** skinnen settes på runden etter at den er laget, og spill-logikken leser den aldri. Simulatoren
+  sjekker nå at en annen skin gir nøyaktig samme runde («annet utseende og annen skin ga nøyaktig samme runde»).
+
+### Tester
+- **Nettleseren:**
+  - alle kontrollene i karaktervalget;
+  - ring-byttet;
+  - at valget huskes etter omlasting;
+  - skin i spillet, i HUD-en og på slutt-skjermen (portrettet piksel for piksel likt Tuxedo);
+  - topplisten med skin 3 og med en ugyldig skin;
+  - reduserte blinkeffekter;
+  - mobilbredde.
+- **Simulatoren:** alle determinismesjekkene er OK. Typesjekken har de samme 4 kjente advarslene som før.
+- **Stresstest** (`?debug&utenGPU`, «Snacks på Jacobs + lunsjrush + partnermøte», 60 s, Johannes i Tuxedo):
+  - 120 FPS i snitt og laveste 116;
+  - 0 hakk;
+  - minne 8,9 → 5,4 MB, altså flatt.
+
+### Filer
+`assets/skins/` (32 nye), `assets/karakterer/` (fjernet), `js/config.js`, `js/figures.js`, `js/ui.js`,
+`js/main.js`, `js/game.js`, `js/renderer.js`, `js/sound.js`, `js/leaderboard.js`, `server/server.js`,
+`tools/simulate.js`, `index.html`, `css/style.css`, `README.md`, `DOKUMENTASJON.md`, `ENDRINGSLOGG.md` og
+`package.json` (7.4.0).
+
 ## Versjon 7.3 – 27. november 2026 (endringsprompt 7)
 
 Bygget på versjon 7.2. Det den andre utvikleren har laget, er bare endret der endringsprompten krever det for å nå

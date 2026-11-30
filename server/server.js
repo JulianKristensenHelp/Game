@@ -7,7 +7,7 @@
 //
 // API:
 //   GET  /api/leaderboard?date=YYYY-MM-DD&name=Kari  → { date, top: [...], own, count }
-//   POST /api/score  { name, score, time, helped, maxMult, date, character, fired, seed } → { ok, improved, spot }
+//   POST /api/score  { name, score, time, helped, maxMult, date, character, fired, seed, skin } → { ok, improved, spot }
 //   (fired = the round ended with «Du har fått sparken!» – a boss's countdown ran out)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ function dateOslo(now = new Date()) {
 // The storage sits behind two functions (getDay, save), so it is easy to replace.
 
 /**
- * @typedef {{name:string, score:number, time:number, helped:number, maxMult:number, character:string, fired?:boolean, seed?:string}} Row
+ * @typedef {{name:string, score:number, time:number, helped:number, maxMult:number, character:string, fired?:boolean, seed?:string, skin?:number}} Row
  * @typedef {{getDay:(date:string)=>Row[], save:(date:string, key:string, row:Row)=>boolean, deleteOlder:(date:string)=>void, type:string}} Store
  */
 
@@ -60,6 +60,7 @@ async function makeSqliteStore() {
     character TEXT NOT NULL DEFAULT '',
     fired INTEGER NOT NULL DEFAULT 0,
     seed TEXT NOT NULL DEFAULT '',
+    skin INTEGER NOT NULL DEFAULT 0,
     updated TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (date, name_key))`);
   // Databases from older versions used Norwegian table and column names: copy the rows over once.
@@ -85,11 +86,17 @@ async function makeSqliteStore() {
   } catch {
     /* the column already exists */
   }
-  const load = db.prepare('SELECT name, score, time, helped, max_mult AS maxMult, character, fired, seed FROM entries WHERE date = ? ORDER BY score DESC, time DESC, updated ASC');
+  // Version 7.4 (Endringsprompt 8): the character's skin (0–3), shown by the name on the leaderboard.
+  try {
+    db.exec('ALTER TABLE entries ADD COLUMN skin INTEGER NOT NULL DEFAULT 0');
+  } catch {
+    /* the column already exists */
+  }
+  const load = db.prepare('SELECT name, score, time, helped, max_mult AS maxMult, character, fired, seed, skin FROM entries WHERE date = ? ORDER BY score DESC, time DESC, updated ASC');
   const getOne = db.prepare('SELECT score FROM entries WHERE date = ? AND name_key = ?');
-  const upsert = db.prepare(`INSERT INTO entries (date, name_key, name, score, time, helped, max_mult, character, fired, seed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const upsert = db.prepare(`INSERT INTO entries (date, name_key, name, score, time, helped, max_mult, character, fired, seed, skin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (date, name_key) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
-      helped = excluded.helped, max_mult = excluded.max_mult, character = excluded.character, fired = excluded.fired, seed = excluded.seed, updated = datetime('now')`);
+      helped = excluded.helped, max_mult = excluded.max_mult, character = excluded.character, fired = excluded.fired, seed = excluded.seed, skin = excluded.skin, updated = datetime('now')`);
   const erase = db.prepare('DELETE FROM entries WHERE date < ?');
   return {
     type: 'SQLite',
@@ -97,7 +104,7 @@ async function makeSqliteStore() {
     save(date, key, row) {
       const old = /** @type {any} */ (getOne.get(date, key));
       if (old && old.score >= row.score) return false;
-      upsert.run(date, key, row.name, row.score, row.time, row.helped, row.maxMult, row.character, row.fired ? 1 : 0, row.seed ?? '');
+      upsert.run(date, key, row.name, row.score, row.time, row.helped, row.maxMult, row.character, row.fired ? 1 : 0, row.seed ?? '', row.skin ?? 0);
       return true;
     },
     deleteOlder: (date) => void erase.run(date),
@@ -166,6 +173,12 @@ function maxRealisticScore(time) {
   return max;
 }
 
+/** The submitted skin if it is valid for the character (Endringsprompt 8), otherwise 0 (standard). */
+function skinOf(character, skin) {
+  const k = CONFIG.characters.find((c) => c.id === character);
+  return k && Number.isInteger(skin) && skin >= 0 && skin < k.skins.length ? skin : 0;
+}
+
 /** @returns {{error: string} | {row: Row, key: string, date: string}} */
 function validate(body) {
   if (!body || typeof body !== 'object') return { error: 'Ugyldig innsending.' };
@@ -190,7 +203,9 @@ function validate(body) {
     key: name.toLocaleLowerCase('nb'),
     row: { name, score, time: Math.round(time), helped, maxMult: Math.round(maxMult * 10) / 10, character, fired: body.fired === true,
       // the run seed: hex only, so nothing odd is stored
-      seed: typeof body.seed === 'string' && /^[0-9a-f]{1,32}$/.test(body.seed) ? body.seed : '' },
+      seed: typeof body.seed === 'string' && /^[0-9a-f]{1,32}$/.test(body.seed) ? body.seed : '',
+      // the skin (looks only): a whole number within the character's skins, otherwise standard
+      skin: skinOf(character, body.skin) },
   };
 }
 

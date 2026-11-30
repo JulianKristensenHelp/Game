@@ -74,6 +74,30 @@ let selectedCharacter = (() => {
   }
 })();
 
+/** Endringsprompt 8: the chosen skin per character, remembered locally (skin 0 = standard the first time). */
+const SKIN_KEY = 'hds_skins';
+let selectedSkins = (() => {
+  const out = CONFIG.characters.map(() => 0);
+  try {
+    const v = JSON.parse(localStorage.getItem(SKIN_KEY) || '[]');
+    if (Array.isArray(v)) CONFIG.characters.forEach((k, i) => {
+      const s = Number(v[i]);
+      if (Number.isInteger(s) && s >= 0 && s < k.skins.length) out[i] = s;
+    });
+  } catch {
+    /* ignore */
+  }
+  return out;
+})();
+
+function saveSkins() {
+  try {
+    localStorage.setItem(SKIN_KEY, JSON.stringify(selectedSkins));
+  } catch {
+    /* ignore */
+  }
+}
+
 function loadName() {
   try {
     return localStorage.getItem(NAME_KEY) || '';
@@ -144,21 +168,48 @@ function toStart() {
 /** Character select is shown after «Start vakt» ("Start shift"). */
 function showCharacterSelect() {
   mode = 'characterSelect';
-  ui.showCharacterSelect(selectedCharacter, selectCharacter);
+  ui.showCharacterSelect(selectedCharacter, selectedSkins, {
+    select: (i) => selectCharacter(i, false),
+    skin: (delta, index) => changeSkin(delta, index),
+  });
   ui.showScreen('characterSelect');
   /** @type {HTMLElement | null} */ (document.querySelectorAll('.character')[selectedCharacter])?.focus();
 }
 
 /** Selects character no. i (and starts the shift if start = true). The choice is remembered locally. */
 function selectCharacter(i, start) {
+  const before = selectedCharacter;
   selectedCharacter = (i + CONFIG.characters.length) % CONFIG.characters.length;
-  ui.markCharacter(selectedCharacter);
+  if (selectedCharacter !== before) sound.play('click');
+  ui.updateCharacterSelect(selectedCharacter, selectedSkins, 'character', settings.v.fewerFlashes);
   try {
     localStorage.setItem(CHARACTER_KEY, String(selectedCharacter));
   } catch {
     /* ignore */
   }
-  if (start) startShift();
+  if (start) confirmCharacter();
+}
+
+/**
+ * Endringsprompt 8: changes the marked character's skin – one step (delta ±1, in a ring: from the last back to
+ * standard and the other way) or straight to skin no. index. Remembered per character.
+ */
+function changeSkin(delta, index) {
+  const n = CONFIG.characters[selectedCharacter].skins.length;
+  const before = selectedSkins[selectedCharacter];
+  const after = index !== undefined ? Math.max(0, Math.min(n - 1, index)) : (before + delta + n) % n;
+  if (after === before) return;
+  selectedSkins[selectedCharacter] = after;
+  saveSkins();
+  sound.play('skin');
+  const change = index !== undefined ? (after > before ? 'next' : 'prev') : delta > 0 ? 'next' : 'prev';
+  ui.updateCharacterSelect(selectedCharacter, selectedSkins, change, settings.v.fewerFlashes);
+}
+
+/** «Start vakt» from the character select: a clearer sound, then the shift starts. */
+function confirmCharacter() {
+  sound.play('confirm');
+  startShift();
 }
 
 /**
@@ -182,7 +233,9 @@ function startShift() {
   game = new Game(date, selectedCharacter, newRunSeed());
   // A replayed round (forced run seed) is for debugging only and is never submitted to the leaderboard
   if (DEBUG && new URLSearchParams(location.search).get('seed')) game.debug.used = true;
-  hud.portrait = renderer.fig.portrait(selectedCharacter);
+  // The skin is looks only: set after the game is made and never read by the game logic
+  game.skin = selectedSkins[selectedCharacter] ?? 0;
+  hud.portrait = renderer.fig.portrait(selectedCharacter, game.skin);
   hud.showFired('');
   hud.intro = null;
   lastTick = -1;
@@ -346,7 +399,7 @@ function showEnd() {
   const sp = /** @type {HTMLCanvasElement} */ (el('endPortrait'));
   const spc = /** @type {CanvasRenderingContext2D} */ (sp.getContext('2d'));
   spc.clearRect(0, 0, 64, 64);
-  spc.drawImage(renderer.fig.portrait(game.character), 0, 0);
+  spc.drawImage(renderer.fig.portrait(game.character, game.skin), 0, 0);
   ui.crisp(sp, 128);
   el('endCharacter').textContent = `${k.name} – ${k.title}`;
   // Fired: a different headline, and which boss was one too many
@@ -402,6 +455,7 @@ async function submit(e) {
       maxMult: CONFIG.multiplier.start + game.stat.maxMultStep * CONFIG.multiplier.step,
       fired: !!game.fired,
       seed: game.runSeed,
+      skin: game.skin,
     });
     sent = true;
     el('submitStatus').textContent = response.improved
@@ -647,7 +701,7 @@ const logo = /** @type {HTMLCanvasElement} */ (el('logo'));
 /** @type {CanvasRenderingContext2D} */ (logo.getContext('2d')).drawImage(icon('powerCycle'), 0, 0);
 
 el('startButton').addEventListener('click', showCharacterSelect);
-el('characterStart').addEventListener('click', () => startShift());
+el('characterStart').addEventListener('click', () => confirmCharacter());
 el('characterBack').addEventListener('click', toStart);
 el('newShiftButton').addEventListener('click', startShift);
 el('toStartButton').addEventListener('click', toStart);
@@ -718,10 +772,14 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     closePackage();
   } else if (mode === 'characterSelect') {
-    if (/^(Digit|Numpad)[1-4]$/.test(e.code)) selectCharacter(Number(e.code.slice(-1)) - 1, true);
-    else if (e.code === 'ArrowRight' || e.code === 'ArrowDown' || e.code === 'KeyD' || e.code === 'KeyS') { e.preventDefault(); selectCharacter(selectedCharacter + 1, false); /** @type {HTMLElement | null} */ (document.querySelectorAll('.character')[selectedCharacter])?.focus(); }
-    else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp' || e.code === 'KeyA' || e.code === 'KeyW') { e.preventDefault(); selectCharacter(selectedCharacter - 1, false); /** @type {HTMLElement | null} */ (document.querySelectorAll('.character')[selectedCharacter])?.focus(); }
-    else if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); startShift(); }
+    // Endringsprompt 8: ← → / 1–4 pick the character, ↑ ↓ / Q E change the skin, Enter or Space starts
+    const focusCard = () => /** @type {HTMLElement | null} */ (document.querySelectorAll('.character')[selectedCharacter])?.focus();
+    if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { selectCharacter(Number(e.code.slice(-1)) - 1, false); focusCard(); }
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); selectCharacter(selectedCharacter + 1, false); focusCard(); }
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); selectCharacter(selectedCharacter - 1, false); focusCard(); }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyE' || e.code === 'KeyS') { e.preventDefault(); changeSkin(1); }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyQ' || e.code === 'KeyW') { e.preventDefault(); changeSkin(-1); }
+    else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { e.preventDefault(); confirmCharacter(); }
     else if (e.code === 'Escape') toStart();
   } else if (e.code === 'Enter' && !e.repeat && mode === 'start' && document.activeElement === document.body) {
     showCharacterSelect();
@@ -1043,8 +1101,10 @@ if (DEBUG) {
 
 // The client's own pixel art for the four playable characters (assets/karakterer/) must be loaded before anything is drawn.
 await renderer.fig.loadCharacters();
-ui.setPortraitSource((i) => renderer.fig.portrait(i));
-ui.setFigureSource((i) => renderer.fig.sheet('player', i));
+ui.setPortraitSource((i, skin) => renderer.fig.portrait(i, skin));
+ui.setFigureSource((i, skin) => renderer.fig.skinSheet(i, skin));
+// Endringsprompt 8: all 16 skin walk cycles are made now, before anything is shown (no stutter later)
+renderer.fig.makeAllSkins();
 fit();
 updateSoundButtons();
 toStart();

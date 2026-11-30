@@ -890,7 +890,7 @@ export class Renderer {
     const ctx = this.ctx;
     const p = s.player;
     const item = this.spr.item;
-    const sheet = this.fig.sheet('player', s.character);
+    const sheet = this.fig.skinSheet(s.character, s.skin);
     if (Math.abs(p.dirX) > 0.2) this.playerDirection = p.dirX < 0 ? -1 : 1;
     // Marker on the floor
     drawSprite(ctx, ring(11, '#14b8a6', 1, 0.25), p.x, p.y + sheet.h - sheet.ay - 4);

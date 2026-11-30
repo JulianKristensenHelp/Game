@@ -196,7 +196,11 @@ function playRound(name, skill, smart, seed, log = false, plan = undefined, othe
   const s = new Game(day, character);
   if (!plan) plan = PLANS[character];
   // Test: a completely different look for the lawyers must give exactly the same round.
-  if (otherLooks) s.rng.looks = new Rng('noe helt annet');
+  // Endringsprompt 8: … and so must another skin for the player's character.
+  if (otherLooks) {
+    s.rng.looks = new Rng('noe helt annet');
+    s.skin = CONFIG.characters[character].skins.length - 1;
+  }
   const robot = makeRobot(skill, smart, seed, plan);
   const maxTicks = maxMin * 60 * CONFIG.ticksPerSecond;
   let maxEnemies = 0, firstEvo = 0;
@@ -296,7 +300,7 @@ const d1 = playRound('Med Dobbel skjerm', 1, true, 50, false, plan, false, 2);
 const d2 = playRound('Med Dobbel skjerm (på nytt)', 1, true, 50, false, plan, false, 2);
 const hasDual = d1.player.passives.some((p) => p.id === 'dualMonitor');
 console.log(`Dobbel skjerm deterministisk: ${d1.score === d2.score && d1.time === d2.time ? 'JA' : 'NEI'} (passiven ble ${hasDual ? '' : 'ikke '}valgt i runden)`);
-console.log(`Utseendet påvirker ikke spillet: ${a.score === c.score && a.time === c.time && a.helped === c.helped ? 'JA – annet utseende ga nøyaktig samme runde' : 'NEI – utseendet lekker inn i spillogikken!'}`);
+console.log(`Utseendet påvirker ikke spillet: ${a.score === c.score && a.time === c.time && a.helped === c.helped ? 'JA – annet utseende og annen skin ga nøyaktig samme runde' : 'NEI – utseendet lekker inn i spillogikken!'}`);
 
 // Endringsprompt 6: the run seed. Two seeds on the same day must give clearly different rounds, while the structure
 // from «Dagens vakt» stays the same: where the energy drinks and «Sky-synk» appear, when the first capture-point event

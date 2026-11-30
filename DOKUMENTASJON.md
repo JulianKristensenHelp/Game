@@ -64,9 +64,13 @@ Er skjermen ikke 16:9, fylles kantene med en rolig ramme. «Tilbakestill til sta
 
 ## De fire spillbare karakterene
 
-Etter «Start vakt» velger spilleren én av fire karakterer fra IT-avdelingen (mus, touch, piltaster eller 1–4).
-Valget huskes til neste gang, vises som et lite portrett ved energibaren og på slutt-skjermen, og lagres med
-hvert innslag i topplisten (portrett ved navnet). Topplisten er felles for alle karakterene.
+Etter «Start vakt» velger spilleren først én av fire karakterer fra IT-avdelingen og deretter en av karakterens
+fire skins (se «Skins» under). Valget huskes til neste gang og vises:
+- som et lite portrett ved energibaren;
+- på slutt-skjermen;
+- som en liten figur ved navnet på topplisten.
+
+Karakter og skin lagres med hvert innslag. Topplisten er felles for alle karakterene.
 
 | Karakter | Startvåpen | Bonus |
 | --- | --- | --- |
@@ -82,23 +86,67 @@ plukkeradiusen var nesten verdiløs etter at lappene aldri forsvinner og Sky-syn
 
 - **Navn og tittel** står i js/config.js under CONFIG.characters (Odyssefs, Johannes, Jin og Julian, alle med
   tittelen «IT-avdelingen»). Der står også startvåpen og bonus.
-- **Utseendet** er oppdragsgivers egne pikselbilder i `assets/karakterer/` (figur 32 × 32 og portrett 64 × 64 per
-  karakter), brukt piksel for piksel: aldri tegnet om, fargejustert eller skalert med et ikke-heltall. Hvilken fil som
-  hører til hvilken karakter, står i `sprite` og `portrait` i CONFIG.characters (person4 = Odyssefs, person3 =
-  Johannes, person1 = Jin, person2 = Julian). Gangsyklusen (4 bilder) flytter bare beina og føttene og gir et hopp
-  på én piksel; hode og overkropp er identiske med originalen. Venstre er speilet, og blink, sukkerkick og skjold
-  legges oppå bildet. Topplisten bruker 32 × 32-figuren.
-- **Johannes (person3) har en liten ugle på skulderen** (nye bilder i endringsprompt 5). Ugla er en del av bildet og
-  er med overalt, også i gangsyklusen (den følger hoppet). Ugla er bare pynt: treffboksen er den samme som for de
-  andre karakterene (`CONFIG.player.radius`).
-- **Johannes har grønne øyne** (endringsprompt 7). Oppdragsgivers nye bilder er lagt inn byte for byte. Bare de 4
-  øyepikslene i figuren og de 16 i portrettet er endret. Gangsyklusen bygges fra den nye figuren, og det finnes ingen
-  lagrede kopier med blå øyne.
-- **Bytter du bildene igjen**, legger du nye filer med samme navn i `assets/karakterer/` og øker
-  `CONFIG.characterArtVersion` med én. Spritene bygges fra filene hver gang spillet lastes. Versjonsnummeret legges
-  på adressen (`?v=3`), så ingen nettleser eller proxy viser en gammel kopi.
-- **Forhåndsvisning til godkjenning:** <http://localhost:3000/?debug=karakterer> viser alle fire med portrett,
-  stående figur, animert gangsyklus og gangbilde 2 og 4, og dessuten Johan og Anonymous med venninnene.
+- **Utseendet** er oppdragsgivers egne pikselbilder i `assets/skins/` (se «Skins» under), brukt piksel for piksel:
+  aldri tegnet om, fargejustert eller skalert med et ikke-heltall.
+- **Gangsyklusen** (4 bilder) flytter bare beina og føttene og gir et hopp på én piksel. Hode, overkropp og
+  tilbehør er identiske med originalen. Venstre er speilet, og blink, sukkerkick og skjold legges oppå bildet.
+- **Johannes (person3) har en liten ugle på skulderen** (fra endringsprompt 5), grønne øyne (fra endringsprompt 7)
+  og ny frisyre i alle skins (fra endringsprompt 8). Ugla er bare pynt. Treffboksen er den samme for alle karakterer
+  og skins (`CONFIG.player.radius`).
+- **Forhåndsvisning til godkjenning:** <http://localhost:3000/?debug=karakterer> viser alle 16 skins. For hver skin
+  vises portrett, stående figur, animert gangsyklus og gangbilde 2 og 4. Siden viser også Johan og Anonymous med
+  venninnene.
+
+### Skins (endringsprompt 8)
+
+Hver karakter har fire skins. Skin 1 (Standard) er karakterens vanlige utseende.
+
+| Karakter | Skin 1 | Skin 2 | Skin 3 | Skin 4 |
+| --- | --- | --- | --- | --- |
+| Jin (person1) | Standard | Jul | Keeper | Diktator |
+| Julian (person2) | Standard | Jul | Grønn dress | Padawan |
+| Johannes (person3) | Standard | Jul | LSK | Tuxedo |
+| Odyssefs (person4) | Standard | Jul | Ryddyssefs | Shavarmissefs |
+
+**Filene:**
+- De 32 bildene ligger i `assets/skins/<personN_navn>/`, én mappe per karakter, akkurat som i skinpakken.
+- Hver skin har to filer: `figur_personN_skinX_navn.png` (32 × 32) og `portrett_personN_skinX_navn.png` (64 × 64).
+- Standard-bildene for Jin, Julian og Odyssefs er piksel for piksel like de gamle bildene. Johannes har ny frisyre.
+- Navnene på skinnene og filene står i `CONFIG.characters` (`skins`, `person`, `skinFolder`).
+- Bytter du et bilde, øker du `CONFIG.characterArtVersion` med én. Da henter alle nettlesere det nye bildet.
+
+**Velge skin i karaktervalget, som i Super Smash Bros. Ultimate:** de fire karakterene står i en rad, hver i sin
+valgte skin. Under raden vises den markerte karakteren stort, med:
+- portrettet i stor størrelse;
+- figuren som går på stedet;
+- navn, tittel, startvåpen og bonus;
+- fire miniatyrer av skinnene, med den valgte markert, og «Skin 3 av 4: Keeper» under.
+
+| Handling | Tastatur | Mus | Touch |
+| --- | --- | --- | --- |
+| Velg karakter | ← → eller 1–4 | Klikk på portrettet | Trykk på portrettet |
+| Bytt skin | ↑ ↓ eller Q / E | Klikk på miniatyr, eller pilene ◀ ▶ | Trykk på miniatyr, eller sveip sideveis på det store portrettet |
+| Start | Enter eller mellomrom | «Start vakt» | «Start vakt» |
+
+- **Byttet går i ring:** fra skin 4 kommer du tilbake til Standard, og omvendt.
+- **Effekt ved bytte:** det store portrettet glir inn fra siden og blinker hvitt et øyeblikk, og navnet på skinnen
+  spretter fram. Det er et kort klikk ved bytte og en tydeligere lyd ved start, når lyden er på.
+- **Reduserte blinkeffekter:** portrettet bytter uten å gli og uten hvitt blink, og bare navnet tones inn.
+- Tallene for effektene står i `CONFIG.skinSelect`.
+- **Huskes:** skinnen lagres lokalt per karakter (`hds_skins`), og sist valgte karakter er forhåndsvalgt. Første
+  gang er alle på Standard.
+- På smale skjermer (mobil) står alle fire karakterene i én rad, og scenen er mindre, så alt får plass uten å
+  skrolle mye.
+
+**I spillet:**
+- Skinnen brukes på figuren, på portrettet ved energibaren, på slutt-skjermen og på topplisten. Topplisten lagrer
+  skinnen (ny kolonne `skin`, lagt til automatisk i eksisterende databaser; ugyldig verdi blir Standard).
+- Matrix-animasjonen viser ikke spillerfiguren selv. Figuren bak tegnes av spillet, med skinnen.
+- **Gangsyklus:** alle 16 gangsyklusene lages når spillet starter. Det er 16 små lerreter på 576 × 32 piksler.
+  Alle 16 figurene har det samme beinområdet (rad 27–30). Alt tilbehør, som hatter, ugla og lyssverdet, sitter over
+  beina og følger med i hoppet. Det er kontrollert piksel for piksel i alle gangbildene.
+- **Skins er bare utseende.** Startvåpen, bonus, treffboks og fart hører til karakteren. Simulatoren sjekker at en
+  annen skin gir nøyaktig samme runde.
 - Bildene av personene er bare brukt som forelegg. De ligger ikke i prosjektet og publiseres ikke.
 
 ## Våpen, passive og kombinasjoner
@@ -673,7 +721,7 @@ Runder der debug-knappene er brukt, kan ikke sendes inn til topplisten.
 | `js/figures.js`, `js/sprites.js`, `js/icons.js`, `js/pixel.js`, `js/pixelfont.js` | Grafikken |
 | `js/johan.js`, `js/frida.js` | Johan og Anonymous med venninnene, i stilen til karakterbildene |
 | `js/matrixfx.js` | Animasjonen når The Matrix velges |
-| `assets/karakterer/` | Oppdragsgivers pikselbilder av de fire karakterene (figur og portrett) |
+| `assets/skins/` | Oppdragsgivers pikselbilder av de fire karakterene, fire skins hver (figur og portrett, 32 filer) |
 | `js/settings.js`, `js/sound.js`, `js/input.js` | Innstillinger, lyd (Web Audio) og tastatur/touch |
 | `js/ui.js`, `js/main.js` | Menyer, hovedløkka, automatisk kvalitet, debug og stresstest |
 | `js/leaderboard.js`, `server/server.js` | Toppliste-klient og Node-server med SQLite |

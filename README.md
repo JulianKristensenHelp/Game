@@ -14,9 +14,16 @@ long as you can, collect tickets, and climb the shared daily leaderboard.
 - **Plain JavaScript, no build step.** HTML5 Canvas 2D and ES modules, with no npm packages, external scripts,
   external images or sound files. Everything (sprites, pixel font, sound) is generated in code. The total size is about 0.4 MB.
 - **Pixel art** rendered at 640 × 360 and scaled up with crisp pixels. The only image files are the client's own
-  character art in `assets/karakterer/`. Every screen sees the same area of the map.
+  character art in `assets/skins/` (32 small PNGs). Every screen sees the same area of the map.
 - **Four playable characters**, each with its own starting weapon and bonus, drawn by the client as pixel art
-  (`assets/karakterer/`, used pixel for pixel with integer scaling).
+  (`assets/skins/`, used pixel for pixel with integer scaling).
+- **Four skins per character (v7.4)**, picked Smash-style in the character select:
+  - ← → or 1–4 picks the character;
+  - ↑ ↓ or Q / E, the thumbnails, the arrows or a swipe on the big portrait changes the skin;
+  - Enter or Space starts the shift.
+
+  The skin is remembered per character and shown in the game, in the HUD, on the end screen and on the leaderboard.
+  Skins are looks only: they never change the round.
 - **13 weapons up to level 9** (max 4 at once), **28 passives up to level 5** (max 8 at once), **13 combinations**
   (one per weapon, «level 10»: the weapon at level 9 + its passive) and the rare special combination **The Matrix**
   (Skytsengelen + Livvakten + Shopkeeperen, with code rain and bullet time). See the table below. Every level-up card

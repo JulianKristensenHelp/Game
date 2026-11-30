@@ -895,7 +895,7 @@ export class Figures {
     for (const [type, n] of Object.entries(CONFIG.figureVariants)) this.variants[type] = makeVariants(type, n);
     /** The playable characters come from the client's own pixel art (assets/karakterer/), see loadCharacters(). */
     this.variants.player = CONFIG.characters;
-    /** @type {{sprite: HTMLImageElement, portrait: HTMLImageElement}[]} */
+    /** images[character][skin] (Endringsprompt 8). @type {{sprite: HTMLImageElement, portrait: HTMLImageElement}[][]} */
     this.images = [];
     this.variants.johan = JOHAN;
     this.variants.nordic = NORDIC;
@@ -929,11 +929,7 @@ export class Figures {
     const key = type + variant;
     let a = this.cache.get(key);
     if (a) return a;
-    if (type === 'player') {
-      a = this.playerSheet(variant % CONFIG.characters.length);
-      this.cache.set(key, a);
-      return a;
-    }
+    if (type === 'player') return this.skinSheet(variant % CONFIG.characters.length, 0);
     const list = this.variants[type];
     const vi = variant % list.length;
     const v = list[vi];
@@ -992,8 +988,9 @@ export class Figures {
   }
 
   /**
-   * Loads the client's pixel art for the four playable characters (32 × 32 figure and 64 × 64 portrait each).
-   * The files are used exactly as they are – never redrawn, recoloured or scaled.
+   * Loads the client's pixel art for all skins of the four playable characters (Endringsprompt 8: 4 × 4 skins, a
+   * 32 × 32 figure and a 64 × 64 portrait each, 32 small files). The files are used exactly as they are – never
+   * redrawn, recoloured or scaled. this.images[character][skin] = {sprite, portrait}.
    */
   async loadCharacters() {
     const load = (src) => new Promise((resolve, reject) => {
@@ -1002,17 +999,52 @@ export class Figures {
       im.onerror = () => reject(new Error('Fant ikke ' + src));
       im.src = src + '?v=' + CONFIG.characterArtVersion;
     });
-    this.images = await Promise.all(CONFIG.characters.map(async (k) => ({ sprite: await load(k.sprite), portrait: await load(k.portrait) })));
+    this.images = await Promise.all(CONFIG.characters.map((k) => Promise.all(k.skins.map(async (sk) => {
+      const dir = `assets/skins/${k.skinFolder}/`;
+      return { sprite: await load(`${dir}figur_${k.person}_${sk.file}.png`), portrait: await load(`${dir}portrett_${k.person}_${sk.file}.png`) };
+    }))));
+    // Any sheet made before the images were (re)loaded is dropped, so no old look can be left behind
+    for (const key of [...this.cache.keys()]) if (key.startsWith('player')) this.cache.delete(key);
+  }
+
+  /** How many skins character no. i has. */
+  skinCount(i) {
+    return CONFIG.characters[i % CONFIG.characters.length].skins.length;
   }
 
   /**
-   * The sprite sheet for playable character no. i, made from the client's 32 × 32 image:
+   * The sprite sheet (walk cycle, flash and mirrored frames) for character no. i in skin no. skin, made the first
+   * time it is needed and kept (one small 32 × 576 canvas per skin, at most 16).
+   */
+  skinSheet(i, skin = 0) {
+    const n = CONFIG.characters.length;
+    const ci = ((i % n) + n) % n;
+    const sk = Math.max(0, Math.min(this.skinCount(ci) - 1, skin | 0));
+    const key = 'player' + ci + '|' + sk;
+    let a = this.cache.get(key);
+    if (!a) {
+      a = this.playerSheet(ci, sk);
+      this.cache.set(key, a);
+    }
+    return a;
+  }
+
+  /** Makes all 16 skin sheets at once (at start-up, so nothing is made in the middle of a round). */
+  makeAllSkins() {
+    CONFIG.characters.forEach((k, i) => k.skins.forEach((_, s) => this.skinSheet(i, s)));
+  }
+
+  /**
+   * The sprite sheet for playable character no. i in skin no. skin, made from the client's 32 × 32 image:
    * frame 0 is the image exactly as it is. The walk cycle only changes the legs and feet (rows 27–30): in frames 1 and 3
    * the whole figure dips one pixel and one foot is lifted. The head and upper body are copied unchanged.
    * Flash frames (4–7) are white silhouettes that the renderer lays on top of the normal frame.
+   * All 16 skin figures have the same leg area (rows 27–30, columns 11–20, checked when the skin pack was added), and
+   * every accessory (hats, the owl, the lightsaber) sits above row 27, so it is copied with the head and upper body and
+   * follows the dip exactly.
    */
-  playerSheet(i) {
-    const img = this.images[i].sprite;
+  playerSheet(i, skin = 0) {
+    const img = this.images[i][skin].sprite;
     const S = 32, LEGS = 27, BOTTOM = 31;
     const canvas = document.createElement('canvas');
     canvas.width = S * TILE.count;
@@ -1058,9 +1090,10 @@ export class Figures {
     return { canvas, sy: 0, w: S, h: S, ax: 16, ay: 20 };
   }
 
-  /** Portrait (64 × 64) of character no. i (0–3): the client's image as it is. */
-  portrait(i) {
-    return this.images[i % this.images.length].portrait;
+  /** Portrait (64 × 64) of character no. i (0–3) in skin no. skin (0–3): the client's image as it is. */
+  portrait(i, skin = 0) {
+    const set = this.images[i % this.images.length];
+    return set[Math.max(0, Math.min(set.length - 1, skin | 0))].portrait;
   }
 
   /** Johan's portrait (64 × 64), for the boss introduction, the end screen and the preview. */

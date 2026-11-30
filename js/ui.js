@@ -12,12 +12,15 @@ export const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id
 
 const SCREENS = ['start', 'characterSelect', 'levelUp', 'package', 'pause', 'settings', 'gameOver'];
 
-/** Where the portraits come from (set by main.js). @type {(i: number) => CanvasImageSource} */
+/** Where the portraits come from (set by main.js): character no. i in skin no. skin. @type {(i: number, skin?: number) => CanvasImageSource} */
 let portraitSource = () => document.createElement('canvas');
 export function setPortraitSource(f) {
   portraitSource = f;
 }
-/** Where the 32 × 32 figures come from (the sprite sheet; frame 0 is the image exactly as it is). @type {(i: number) => any} */
+/**
+ * Where the 32 × 32 figures come from (the sprite sheet; frame 0 is the image exactly as it is), for character no. i
+ * in skin no. skin. @type {(i: number, skin?: number) => any}
+ */
 let figureSource = () => null;
 export function setFigureSource(f) {
   figureSource = f;
@@ -36,23 +39,23 @@ export function crisp(c, cssPx) {
   return c;
 }
 
-/** A canvas element with the portrait (64 × 64) of character no. i, shown at about «cssPx» CSS pixels. */
-export function portraitElement(i, cssPx = 128) {
+/** A canvas element with the portrait (64 × 64) of character no. i in skin no. skin, shown at about «cssPx» CSS pixels. */
+export function portraitElement(i, cssPx = 128, skin = 0) {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
   c.className = 'portrait';
-  /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(portraitSource(i), 0, 0);
+  /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(portraitSource(i, skin), 0, 0);
   return crisp(c, cssPx);
 }
 
-/** A canvas element with the 32 × 32 figure of character no. i (for small places like the leaderboard). */
-export function figureElement(i, cssPx = 32) {
+/** A canvas element with the 32 × 32 figure of character no. i in skin no. skin (for small places like the leaderboard). */
+export function figureElement(i, cssPx = 32, skin = 0) {
   const c = document.createElement('canvas');
   c.width = 32;
   c.height = 32;
   c.className = 'figure';
-  const sheet = figureSource(i);
+  const sheet = figureSource(i, skin);
   /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sheet.canvas, 0, sheet.sy, 32, 32, 0, 0, 32, 32);
   return crisp(c, cssPx);
 }
@@ -281,7 +284,7 @@ export function drawLeaderboard(holder, data, ownName) {
     const tr = make('tr', me && r.name.toLowerCase() === me ? 'me' : '');
     const name = make('td', 'name');
     const ki = characterIndex(r.character);
-    if (ki >= 0) name.append(figureElement(ki, 32));
+    if (ki >= 0) name.append(figureElement(ki, 32, r.skin ?? 0));
     name.append(document.createTextNode(r.name));
     if (r.fired) {
       // a small moving box: this round ended with the sack
@@ -469,32 +472,196 @@ export function drawBosses(s, fig) {
 // ---------- Character select ----------
 
 /**
- * Shows the four characters side by side: portrait, name, title, starting weapon and bonus.
- * @param {number} selected preselected character
- * @param {(i: number, start: boolean) => void} choose called on selection (start = true means «start vakta nå», "start the shift now")
+ * The character select with skins (Endringsprompt 8, like Super Smash Bros. Ultimate): a row of the four characters
+ * (each in its chosen skin), then a stage for the marked one – a big portrait, the figure walking on the spot, name,
+ * title, starting weapon and bonus – and under it the skin row with four thumbnails, arrows and «Skin 2 av 4: Keeper».
+ * The state (which character, which skin per character) lives in main.js; this only draws it and reports input.
  */
-export function showCharacterSelect(selected, choose) {
+const cs = {
+  selected: 0,
+  /** @type {number[]} */
+  skins: [],
+  /** @type {{select: (i: number) => void, skin: (delta: number, index?: number) => void}} */
+  on: { select: () => {}, skin: () => {} },
+  /** The walk-cycle timer of the stage figure. */
+  timer: 0,
+  frame: 0,
+};
+
+/** Draws an image into a canvas from scratch (pixel for pixel). */
+function paint(c, img, sx = 0, sy = 0, w = c.width, h = c.height) {
+  const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+}
+
+/** A 64 × 64 or 32 × 32 canvas, crisp at about cssPx. */
+function pixelCanvas(size, cssPx, className) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  c.className = className;
+  return crisp(c, cssPx);
+}
+
+/**
+ * Builds the character select.
+ * @param {number} selected the preselected character
+ * @param {number[]} skins the chosen skin per character
+ * @param {{select: (i: number) => void, skin: (delta: number, index?: number) => void}} on
+ */
+export function showCharacterSelect(selected, skins, on) {
+  cs.selected = selected;
+  cs.skins = skins.slice();
+  cs.on = on;
   const holder = el('characters');
   holder.replaceChildren();
   CONFIG.characters.forEach((k, i) => {
     const b = make('button', 'character' + (i === selected ? ' selected' : ''));
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(i === selected));
-    const weapons = make('span', 'weapon');
-    weapons.append(iconElement(k.startWeapon), make('span', '', CONFIG.weapons[k.startWeapon].name));
-    b.append(make('kbd', '', i + 1), portraitElement(i, 128), make('span', 'name', k.name), make('span', 'title', k.title), weapons, make('span', 'bonus', k.bonusText));
-    b.addEventListener('click', () => choose(i, true));
-    b.addEventListener('focus', () => choose(i, false));
+    b.setAttribute('aria-label', k.name);
+    const p = pixelCanvas(64, 96, 'portrait');
+    paint(p, portraitSource(i, cs.skins[i] ?? 0));
+    b.append(make('kbd', '', i + 1), p, make('span', 'name', k.name));
+    b.addEventListener('click', () => on.select(i));
+    b.addEventListener('focus', () => on.select(i));
     holder.append(b);
   });
+
+  // The stage: big portrait (with the slide/flash on a skin change), the walking figure and the facts
+  const stage = el('skinStage');
+  stage.replaceChildren();
+  const frame = make('div', 'bigPortrait');
+  const big = pixelCanvas(64, 192, 'portrait');
+  big.id = 'bigPortrait';
+  const flash = make('div', 'skinFlash');
+  frame.append(big, flash);
+  // Touch: swipe sideways on the big portrait to change skin
+  let downX = 0, downId = -1;
+  frame.addEventListener('pointerdown', (e) => {
+    downX = e.clientX;
+    downId = e.pointerId;
+  });
+  frame.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== downId) return;
+    downId = -1;
+    const dx = e.clientX - downX;
+    if (Math.abs(dx) >= CONFIG.skinSelect.swipePx) cs.on.skin(dx < 0 ? 1 : -1);
+  });
+  frame.style.touchAction = 'pan-y';
+  const walk = pixelCanvas(32, 96, 'figure walkFigure');
+  walk.id = 'walkFigure';
+  const info = make('div', 'stageInfo');
+  info.id = 'stageInfo';
+  stage.append(frame, walk, info);
+
+  // The skin row: ◀ four thumbnails ▶, and the skin's name under it
+  const row = el('skinRow');
+  row.replaceChildren();
+  const prev = make('button', 'skinArrow', '◀');
+  prev.setAttribute('aria-label', 'Forrige skin');
+  prev.addEventListener('click', () => cs.on.skin(-1));
+  const thumbs = make('div', 'skinThumbs');
+  thumbs.id = 'skinThumbs';
+  thumbs.setAttribute('role', 'radiogroup');
+  thumbs.setAttribute('aria-label', 'Velg skin');
+  const next = make('button', 'skinArrow', '▶');
+  next.setAttribute('aria-label', 'Neste skin');
+  next.addEventListener('click', () => cs.on.skin(1));
+  row.append(prev, thumbs, next);
+
+  updateCharacterSelect(selected, cs.skins, '', false);
+  startWalk();
 }
 
-/** Marks the selected character without rebuilding the cards. */
-export function markCharacter(selected) {
+/**
+ * Updates the select after a change. change: 'character' (another character marked), 'next' / 'prev' (skin
+ * stepped), 'jump' (a thumbnail clicked) or '' (no effect). reduced = the «reduced flashing» setting: the
+ * portrait then just swaps, with no slide and no white flash.
+ */
+export function updateCharacterSelect(selected, skins, change, reduced) {
+  const characterChanged = selected !== cs.selected;
+  cs.selected = selected;
+  cs.skins = skins.slice();
+  const k = CONFIG.characters[selected];
+  const skin = cs.skins[selected] ?? 0;
+  // the row of characters: frame on the marked one, each in its own skin
   el('characters').querySelectorAll('.character').forEach((b, i) => {
     b.classList.toggle('selected', i === selected);
     b.setAttribute('aria-checked', String(i === selected));
+    const p = b.querySelector('canvas');
+    if (p) paint(p, portraitSource(i, cs.skins[i] ?? 0));
   });
+  // the big portrait
+  const big = /** @type {HTMLCanvasElement | null} */ (document.getElementById('bigPortrait'));
+  if (!big) return;
+  paint(big, portraitSource(selected, skin));
+  // the facts
+  const info = el('stageInfo');
+  const weapon = make('span', 'weapon');
+  weapon.append(iconElement(k.startWeapon), make('span', '', CONFIG.weapons[k.startWeapon].name));
+  info.replaceChildren(make('span', 'name', k.name), make('span', 'title', k.title), weapon, make('span', 'bonus', k.bonusText));
+  // the skin row
+  const thumbs = el('skinThumbs');
+  if (characterChanged || thumbs.childElementCount !== k.skins.length) {
+    thumbs.replaceChildren();
+    k.skins.forEach((sk, s) => {
+      const b = make('button', 'skinThumb');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', `Skin ${s + 1}: ${sk.name}`);
+      b.title = sk.name;
+      const c = pixelCanvas(32, 48, 'figure');
+      const sheet = figureSource(selected, s);
+      paint(c, sheet.canvas, 0, sheet.sy, 32, 32);
+      b.append(c);
+      b.addEventListener('click', () => cs.on.skin(0, s));
+      thumbs.append(b);
+    });
+  }
+  thumbs.querySelectorAll('.skinThumb').forEach((b, s) => {
+    b.classList.toggle('selected', s === skin);
+    b.setAttribute('aria-checked', String(s === skin));
+  });
+  const name = el('skinName');
+  name.textContent = `Skin ${skin + 1} av ${k.skins.length}: ${k.skins[skin].name}`;
+  cs.frame = 0;
+  drawWalk();
+  // The Smash feeling: the portrait slides in from the side it came from and flashes white for a moment, and the
+  // skin name pops up. Calm with reduced flashing (only a short fade of the name).
+  if (change === 'next' || change === 'prev' || change === 'jump') {
+    const S = CONFIG.skinSelect;
+    const anim = (e, frames, ms) => (typeof e.animate === 'function' ? e.animate(frames, { duration: ms, easing: 'ease-out' }) : null);
+    if (!reduced) {
+      const from = (change === 'prev' ? -1 : 1) * S.slideFrom * 100;
+      anim(big, [{ transform: `translateX(${from}%)`, opacity: 0.4 }, { transform: 'translateX(0)', opacity: 1 }], S.slideMs);
+      anim(/** @type {HTMLElement} */ (big.nextElementSibling), [{ opacity: 0.85 }, { opacity: 0 }], S.flashMs);
+      anim(name, [{ transform: 'scale(1.35)', color: '#8a5a00' }, { transform: 'scale(1)' }], S.nameMs / 2);
+    } else {
+      anim(name, [{ opacity: 0.3 }, { opacity: 1 }], S.slideMs);
+    }
+  }
+}
+
+/** The figure next to the big portrait walks on the spot (the in-game walk cycle) while the select is open. */
+function drawWalk() {
+  const c = /** @type {HTMLCanvasElement | null} */ (document.getElementById('walkFigure'));
+  if (!c) return;
+  const sheet = figureSource(cs.selected, cs.skins[cs.selected] ?? 0);
+  paint(c, sheet.canvas, cs.frame * 32, sheet.sy, 32, 32);
+}
+
+function startWalk() {
+  clearTimeout(cs.timer);
+  const step = () => {
+    const screen = document.getElementById('characterSelect');
+    if (!screen || screen.hidden) return;
+    cs.frame = (cs.frame + 1) & 3;
+    drawWalk();
+    cs.timer = window.setTimeout(step, CONFIG.skinSelect.walkFrameMs);
+  };
+  cs.timer = window.setTimeout(step, CONFIG.skinSelect.walkFrameMs);
 }
 
 // ---------- Character preview (?debug=characters) ----------
@@ -512,41 +679,43 @@ export function showCharacterPreview(fig) {
     return e;
   };
   const root = make2('div', 'position:fixed;inset:0;z-index:50;overflow:auto;background:#16202b;color:#fff;padding:24px;font-family:var(--font)');
-  root.append(make2('h1', 'margin:0 0 4px;font-size:2em', 'Forhåndsvisning: de fire spillbare karakterene'));
-  root.append(make2('p', 'margin:0 0 20px;color:#c8d6e5', 'Bildene er oppdragsgivers egne (assets/karakterer/), brukt piksel for piksel. Gangsyklusen endrer bare beina og føttene. Navn og tittel står i js/config.js (CONFIG.characters).'));
-  const grid = make2('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px');
-  /** @type {{c: HTMLCanvasElement, i: number, type?: string, variant?: number}[]} */
+  root.append(make2('h1', 'margin:0 0 4px;font-size:2em', 'Forhåndsvisning: de fire spillbare karakterene og alle 16 skins'));
+  root.append(make2('p', 'margin:0 0 20px;color:#c8d6e5', 'Bildene er oppdragsgivers egne (assets/skins/), brukt piksel for piksel. Gangsyklusen endrer bare beina og føttene; hode, overkropp og tilbehør følger med i hoppet. Navn og skins står i js/config.js (CONFIG.characters).'));
+  /** @type {{c: HTMLCanvasElement, i: number, skin?: number, type?: string, variant?: number}[]} */
   const animated = [];
   CONFIG.characters.forEach((k, i) => {
-    const cardEl = make2('div', 'background:#f4f1ea;color:#1d1626;padding:16px;box-shadow:0 0 0 4px #1d1626');
-    const p = document.createElement('canvas');
-    p.width = 64;
-    p.height = 64;
-    p.style.cssText = 'display:block;margin:0 auto 8px;background:#a9b8c8';
-    crisp(p, 256);
-    /** @type {CanvasRenderingContext2D} */ (p.getContext('2d')).drawImage(fig.portrait(i), 0, 0);
-    cardEl.append(p);
-    const figRow = make2('div', 'display:flex;gap:8px;justify-content:center;margin-bottom:8px');
-    const sheet = fig.sheet('player', i);
-    for (const frame of [8, -1, 1, 3]) {
-      const c = document.createElement('canvas');
-      c.width = sheet.w;
-      c.height = sheet.h;
-      c.style.background = '#a9b8c8';
-      crisp(c, 64);
-      if (frame >= 0) /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sheet.canvas, frame * sheet.w, sheet.sy, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
-      else animated.push({ c, i });
-      figRow.append(c);
-    }
-    cardEl.append(figRow);
-    cardEl.append(make2('p', 'margin:0;font-size:0.8em;color:#5d6b7a;text-align:center', 'Stående (originalbildet) · Gange (animert) · Gangbilde 2 og 4'));
-    cardEl.append(make2('h2', 'margin:12px 0 2px', `${i + 1}. ${k.name}`));
-    cardEl.append(make2('p', 'margin:0 0 6px;color:#5d6b7a', k.title));
-    cardEl.append(make2('p', 'margin:0', `Startvåpen: ${CONFIG.weapons[k.startWeapon].name}`));
-    cardEl.append(make2('p', 'margin:0', `Bonus: ${k.bonusText}`));
-    grid.append(cardEl);
+    const cardEl = make2('div', 'background:#f4f1ea;color:#1d1626;padding:16px;box-shadow:0 0 0 4px #1d1626;margin-bottom:20px');
+    cardEl.append(make2('h2', 'margin:0 0 2px', `${i + 1}. ${k.name}`));
+    cardEl.append(make2('p', 'margin:0 0 12px;color:#5d6b7a', `${k.title} · Startvåpen: ${CONFIG.weapons[k.startWeapon].name} · Bonus: ${k.bonusText}`));
+    const grid = make2('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px');
+    k.skins.forEach((sk, s) => {
+      const box = make2('div', 'text-align:center');
+      const p = document.createElement('canvas');
+      p.width = 64;
+      p.height = 64;
+      p.style.cssText = 'display:block;margin:0 auto 6px;background:#a9b8c8';
+      crisp(p, 128);
+      /** @type {CanvasRenderingContext2D} */ (p.getContext('2d')).drawImage(fig.portrait(i, s), 0, 0);
+      box.append(p);
+      const figRow = make2('div', 'display:flex;gap:6px;justify-content:center;margin-bottom:4px');
+      const sheet = fig.skinSheet(i, s);
+      for (const frame of [8, -1, 1, 3]) {
+        const c = document.createElement('canvas');
+        c.width = sheet.w;
+        c.height = sheet.h;
+        c.style.background = '#a9b8c8';
+        crisp(c, 48);
+        if (frame >= 0) /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sheet.canvas, frame * sheet.w, sheet.sy, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
+        else animated.push({ c, i, skin: s });
+        figRow.append(c);
+      }
+      box.append(figRow, make2('p', 'margin:0;font-weight:bold', `Skin ${s + 1} av ${k.skins.length}: ${sk.name}`));
+      grid.append(box);
+    });
+    cardEl.append(grid);
+    cardEl.append(make2('p', 'margin:8px 0 0;font-size:0.8em;color:#5d6b7a;text-align:center', 'Per skin: portrett · stående (originalbildet) · gange (animert) · gangbilde 2 og 4'));
+    root.append(cardEl);
   });
-  root.append(grid);
 
   // The final boss Johan, for approval
   root.append(make2('h1', 'margin:32px 0 4px;font-size:2em', 'Siste boss: Johan'));
@@ -638,8 +807,8 @@ export function showCharacterPreview(fig) {
   const tick = () => {
     if (!root.isConnected) return;
     frame = (frame + 1) & 3;
-    for (const { c, i, type, variant } of animated) {
-      const sheet = type ? fig.sheet(type, variant ?? 0) : i >= 0 ? fig.sheet('player', i) : fig.sheet('johan', -1 - i);
+    for (const { c, i, skin, type, variant } of animated) {
+      const sheet = type ? fig.sheet(type, variant ?? 0) : i >= 0 ? fig.skinSheet(i, skin ?? 0) : fig.sheet('johan', -1 - i);
       const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
       ctx.clearRect(0, 0, c.width, c.height);
       ctx.drawImage(sheet.canvas, frame * sheet.w, sheet.sy, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);

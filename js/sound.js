@@ -36,6 +36,11 @@ const SOUNDS = {
   capture: { max: 1, tones: [[988, 0, 0.14, 'sine', 0.4], [740, 0.16, 0.22, 'sine', 0.4]] },
   /** «Sky-synk»: a rising whoosh. */
   cloudSync: { max: 1, tones: [[300, 0, 0.45, 'sine', 0.4, 1200], [600, 0.1, 0.35, 'triangle', 0.2, 1800]] },
+  // ----- Endringsprompt 8 -----
+  /** Skin switch in the character select: a short, bright «klikk». */
+  skin: { max: 2, tones: [[1600, 0, 0.03, 'square', 0.18, 1200]] },
+  /** «Start vakt» from the character select: a clearer rising confirm. */
+  confirm: { max: 1, tones: [[523, 0, 0.08, 'square', 0.3], [784, 0.07, 0.08, 'square', 0.3], [1047, 0.14, 0.2, 'triangle', 0.45]] },
 };
 
 /** Computes a sound as raw audio samples (done once per sound). */

@@ -267,13 +267,42 @@ strong { font-weight: normal; color: var(--primary-dark); }
 canvas.portrait { image-rendering: pixelated; image-rendering: crisp-edges; background: #a9b8c8; }
 #characters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1em; margin: 0.5em 0 0.75em; }
 @media (max-width: 760px) { #characters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.character { display: flex; flex-direction: column; align-items: center; gap: 0.3em; margin: 0; padding: 0.9em 0.6em; background: #ffffff; text-align: center; }
+.character { display: flex; flex-direction: column; align-items: center; gap: 0.3em; margin: 0; padding: 0.6em 0.4em; background: #ffffff; text-align: center; }
 .character canvas.portrait { box-shadow: 0 0 0 0.125em var(--border); }
-.character .name { font-size: 1.2em; }
-.character .title { color: var(--muted); font-size: 0.85em; min-height: 1.2em; }
-.character .weapon { display: flex; align-items: center; gap: 0.4em; font-size: 0.9em; }
-.character .weapon canvas.icon { width: 2em; height: 2em; }
-.character .bonus { color: var(--primary-dark); font-size: 0.85em; line-height: 1.35; }
+.character .name { font-size: 1.1em; }
+/* Endringsprompt 8: the stage of the marked character and the skin row (Smash-style) */
+#skinStage { display: flex; align-items: center; justify-content: center; gap: 1.25em; margin: 0.25em 0 0.5em; flex-wrap: wrap; }
+#skinStage .bigPortrait { position: relative; overflow: hidden; box-shadow: 0 0 0 0.2em var(--border); background: #a9b8c8; line-height: 0; cursor: grab; }
+#skinStage .skinFlash { position: absolute; inset: 0; background: #ffffff; opacity: 0; pointer-events: none; }
+#skinStage canvas.walkFigure { background: #a9b8c8; box-shadow: 0 0 0 0.125em var(--border); }
+#skinStage .stageInfo { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3em; text-align: left; min-width: 11em; }
+#skinStage .name { font-size: 1.4em; }
+#skinStage .title { color: var(--muted); font-size: 0.85em; }
+#skinStage .weapon { display: flex; align-items: center; gap: 0.4em; font-size: 0.9em; }
+#skinStage .weapon canvas.icon { width: 2em; height: 2em; }
+#skinStage .bonus { color: var(--primary-dark); font-size: 0.9em; line-height: 1.35; }
+#skinRow { display: flex; align-items: center; justify-content: center; gap: 0.5em; }
+.skinThumbs { display: flex; gap: 0.5em; }
+.skinThumb { margin: 0; padding: 0.25em; background: #a9b8c8; line-height: 0; }
+.skinThumb canvas { display: block; }
+.skinThumb.selected { background: #fff4c2; box-shadow: 0 0 0 0.2em #8a5a00, 0 0 0 0.45em rgba(245, 207, 58, 0.45); }
+.skinArrow { margin: 0; padding: 0.3em 0.6em; font-size: 1.1em; }
+.skinName { margin: 0.4em 0 0.2em; font-size: 1.05em; min-height: 1.3em; display: inline-block; }
+/* Narrow screens (phones): all four characters in one row and a smaller stage, so the skin row and «Start vakt»
+   fit without scrolling. Sizes are whole multiples of the images (64 × 64 and 32 × 32), so the pixels stay crisp. */
+@media (max-width: 760px) {
+  #characters { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35em; }
+  .character { padding: 0.35em 0.15em; }
+  .character kbd { display: none; }
+  .character canvas.portrait { width: 64px !important; height: 64px !important; }
+  .character .name { font-size: 0.52em; max-width: 100%; overflow: hidden; }
+  #characterHint { display: none; }
+  #skinStage { gap: 0.6em; }
+  #skinStage canvas.portrait { width: 128px !important; height: 128px !important; }
+  #skinStage canvas.walkFigure { width: 64px !important; height: 64px !important; }
+  #skinStage .stageInfo { min-width: 0; flex-basis: 100%; align-items: center; text-align: center; }
+  .skinThumb canvas { width: 32px !important; height: 32px !important; }
+}
 .character.selected { background: #fff4c2; box-shadow: 0 -0.25em 0 0 #8a5a00, 0 0.25em 0 0 #8a5a00, -0.25em 0 0 0 #8a5a00, 0.25em 0 0 0 #8a5a00, 0 0 0 0.6em rgba(245, 207, 58, 0.45); }
 .leaderboard canvas.figure { vertical-align: middle; margin-right: 0.35em; }
 .endHeader { display: flex; align-items: center; justify-content: center; gap: 1em; }

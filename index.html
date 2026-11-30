@@ -61,7 +61,10 @@
     <div class="panel wide">
       <h2>Hvem tar vakta i dag?</h2>
       <div id="characters" role="radiogroup" aria-label="Velg karakter"></div>
-      <p class="muted small">Velg med mus eller touch, piltaster eller <kbd>1</kbd>–<kbd>4</kbd>. <kbd>Enter</kbd> starter.</p>
+      <div id="skinStage"></div>
+      <div id="skinRow"></div>
+      <p id="skinName" class="skinName" aria-live="polite"></p>
+      <p id="characterHint" class="muted small">Karakter: <kbd>←</kbd> <kbd>→</kbd> eller <kbd>1</kbd>–<kbd>4</kbd>. Skin: <kbd>↑</kbd> <kbd>↓</kbd> eller <kbd>Q</kbd> / <kbd>E</kbd>, klikk på en miniatyr eller sveip på portrettet. <kbd>Enter</kbd> eller mellomrom starter.</p>
       <button id="characterStart" class="large primary">Start vakt</button>
       <button id="characterBack" class="link">Tilbake</button>
     </div>

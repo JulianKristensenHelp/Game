@@ -255,22 +255,47 @@ export const CONFIG = {
    * startWeapon = the weapon the character starts with (counts as one of four slots).
    * bonus: maxEnergy (+energy), help (+fraction), speed (+fraction), pick (+fraction of the pickup radius for tickets),
    * xp (+fraction of the experience from tickets, added to the other experience bonuses under CONFIG.level.xpBonusCap).
-   * sprite/portrait = the client's own pixel art (32 × 32 figure, 64 × 64 portrait), used exactly as it is.
+   * SKINS (Endringsprompt 8): the client's own pixel art, used exactly as it is. Each character has four skins in
+   * assets/skins/<skinFolder>/: figur_<person>_<file>.png (32 × 32) and portrett_<person>_<file>.png (64 × 64).
+   * Skin 0 is the character's normal look. Skins are looks only and never touch the game: the starting weapon, bonus,
+   * hitbox and everything else are per character. name = shown in the character select («Skin 2 av 4: Keeper»).
    * The files are matched to the characters by their looks (person4 = Odyssefs, person3 = Johannes, person1 = Jin, person2 = Julian).
    */
   characters: [
-    { id: 'k1', name: 'Odyssefs', title: 'IT-avdelingen', sprite: 'assets/karakterer/figur_person4.png', portrait: 'assets/karakterer/portrett_person4.png', startWeapon: 'powerCycle', bonus: { maxEnergy: 20 }, bonusText: '+20 maks energi' },
-    { id: 'k2', name: 'Johannes', title: 'IT-avdelingen', sprite: 'assets/karakterer/figur_person3.png', portrait: 'assets/karakterer/portrett_person3.png', startWeapon: 'toner', bonus: { help: 0.10 }, bonusText: '+10 % hjelp' },
-    { id: 'k3', name: 'Jin', title: 'IT-avdelingen', sprite: 'assets/karakterer/figur_person1.png', portrait: 'assets/karakterer/portrett_person1.png', startWeapon: 'hdmi', bonus: { speed: 0.10 }, bonusText: '+10 % bevegelseshastighet' },
+    {
+      id: 'k1', name: 'Odyssefs', title: 'IT-avdelingen', startWeapon: 'powerCycle', bonus: { maxEnergy: 20 }, bonusText: '+20 maks energi',
+      person: 'person4', skinFolder: 'person4_odyssefs',
+      skins: [{ file: 'skin0_standard', name: 'Standard' }, { file: 'skin1_jul', name: 'Jul' }, { file: 'skin2_ryddyssefs', name: 'Ryddyssefs' }, { file: 'skin3_shavarmissefs', name: 'Shavarmissefs' }],
+    },
+    {
+      id: 'k2', name: 'Johannes', title: 'IT-avdelingen', startWeapon: 'toner', bonus: { help: 0.10 }, bonusText: '+10 % hjelp',
+      person: 'person3', skinFolder: 'person3_johannes',
+      skins: [{ file: 'skin0_standard', name: 'Standard' }, { file: 'skin1_jul', name: 'Jul' }, { file: 'skin2_lsk', name: 'LSK' }, { file: 'skin3_tuxedo', name: 'Tuxedo' }],
+    },
+    {
+      id: 'k3', name: 'Jin', title: 'IT-avdelingen', startWeapon: 'hdmi', bonus: { speed: 0.10 }, bonusText: '+10 % bevegelseshastighet',
+      person: 'person1', skinFolder: 'person1_jin',
+      skins: [{ file: 'skin0_standard', name: 'Standard' }, { file: 'skin1_jul', name: 'Jul' }, { file: 'skin2_keeper', name: 'Keeper' }, { file: 'skin3_diktator', name: 'Diktator' }],
+    },
     // Endringsprompt 7: Julian's bonus is +6 % experience from tickets and case piles (also via Sky-synk), added into the
     // shared experience bonus and its cap (CONFIG.level.xpBonusCap). Experience only, never points. Was +25 % pickup radius.
-    { id: 'k4', name: 'Julian', title: 'IT-avdelingen', sprite: 'assets/karakterer/figur_person2.png', portrait: 'assets/karakterer/portrett_person2.png', startWeapon: 'mouse', bonus: { xp: 0.06 }, bonusText: '+6 % erfaring fra ticket-lapper' },
+    {
+      id: 'k4', name: 'Julian', title: 'IT-avdelingen', startWeapon: 'mouse', bonus: { xp: 0.06 }, bonusText: '+6 % erfaring fra ticket-lapper',
+      person: 'person2', skinFolder: 'person2_julian',
+      skins: [{ file: 'skin0_standard', name: 'Standard' }, { file: 'skin1_jul', name: 'Jul' }, { file: 'skin2_gronn_dress', name: 'Grønn dress' }, { file: 'skin3_padawan', name: 'Padawan' }],
+    },
   ],
   /**
    * Bumped whenever a character image is replaced. It is added to the image URLs (?v=…), so no browser or proxy
-   * keeps showing an old copy (version 7.3: Johannes got green eyes).
+   * keeps showing an old copy (version 7.3: Johannes got green eyes; version 7.4: the skin pack).
    */
-  characterArtVersion: 3,
+  characterArtVersion: 4,
+  /**
+   * The skin switch in the character select (Endringsprompt 8): how long the big portrait slides in and how far
+   * (fraction of its width), how long the skin name stays big, and the walk-cycle speed of the preview figure.
+   * With reduced flashing the portrait swaps with no slide and no white flash.
+   */
+  skinSelect: { slideMs: 160, slideFrom: 0.35, flashMs: 90, nameMs: 900, walkFrameMs: 140, swipePx: 40 },
 
   /** The «Haster!» ("Urgent!") sender: keeps its distance and sends emails («Haster!!!») at the player. */
   sender: {
