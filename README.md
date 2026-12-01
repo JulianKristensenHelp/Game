@@ -225,9 +225,31 @@ js/sprites.js, js/icons.js, js/pixel.js, js/pixelfont.js   Graphics
 js/settings.js, js/sound.js, js/input.js   Settings, sound (Web Audio), keyboard/touch
 js/leaderboard.js     Leaderboard client
 js/main.js, js/ui.js  Game loop, menus, debug mode
+js/film.js            Film mode for recording the intro video (?debug=film only)
 server/server.js      Static file server + leaderboard API (SQLite)
 tools/                Balance simulator, weapon measurement, font generator
+tools/trailer/        The intro video: script (manus.js), recorder, compositor, music, MP4/WebM writers
+video/                The intro video (intro.webm in the game, intro.mp4 for the intranet), subtitles, thumbnail
 ```
+
+## Intro video
+
+The start screen has a «Slik spiller du» button that plays `video/intro.webm` over the whole window, and new players
+are asked once if they want to see it. The file is only loaded when it is shown, and it follows the sound settings.
+
+The video is made from real footage of the game with one command (Chrome or Edge must be installed; no other tools):
+
+```
+npm run trailer
+powershell -File tools/node.ps1 tools/trailer/make-trailer.js   # Windows without Node.js
+```
+
+It takes about three minutes. The recorder serves the game locally, opens it headless in film mode
+(`?debug=film&opptak`) at 1920 × 1080, sets up and records every shot in `tools/trailer/manus.js` frame by frame
+(the test player does the walking), and the compositor adds the texts, transitions and the original chiptune music,
+encodes with WebCodecs (H.264 + AAC, VP9 + Opus) and writes `video/intro.mp4`, `video/intro.webm`,
+`video/intro_tekst.srt` and `video/intro_miniatyr.png`. To change a text or a shot, edit `manus.js` and run it again.
+`--stills` also saves one finished picture per shot for a quick check; `--to <seconds>` stops early.
 
 ## Development tools
 
@@ -237,6 +259,7 @@ tools/                Balance simulator, weapon measurement, font generator
 | `npm run measure-weapons` | Measures help per second for every weapon at level 9, as its combination (level 10) and The Matrix |
 | `npm run bot-test` | The automatic test player plays 2 × 120 rounds with different run seeds and characters, and reports round length, combination timing (earliest, mean, median), player level per minute, where the experience came from, per-character results, help per second per weapon, bosses' fire rates, capture points and card offer counts. `--nybegynner`, `--fokus` (all-in on one combination) and `--alle` add the other groups |
 | `npm run build-font` | Rebuilds `fonts/kontorpiksel.ttf` from the glyphs in `js/pixelfont.js` |
+| `npm run trailer` | Records and builds the intro video in `video/` (see «Intro video») |
 
 On Windows without Node.js: `powershell -File tools/node.ps1 tools/simulate.js`.
 
@@ -245,7 +268,9 @@ help per second per weapon, level-up pace) and buttons to skip time, level up, s
 event, drop a Sky-synk and run a 5-minute stress test.
 `?debug&utenGPU` forces software rendering (the worst case for an office PC). `?debug=karakterer` shows a
 preview of the four playable characters, the final boss and Anonymous. `?debug=boss1` … `?debug=boss4` jumps straight to
-that boss with a typical build for the time. Runs where debug buttons were used are never submitted to the leaderboard.
+that boss with a typical build for the time. `?debug=film` is film mode for recording the intro video (HUD on/off,
+camera zoom, the test player with directions, a fixed day and run seed, made-up leaderboard data; `hds.film` in the
+console). Runs where debug buttons were used are never submitted to the leaderboard.
 
 ## Customising
 

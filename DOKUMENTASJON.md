@@ -629,6 +629,64 @@ Detaljer:
   `?debug=karakterer`.
 - **Tallene:** alle tider, størrelser og tabellen over står i `CONFIG.jumpscare`.
 
+## Introvideoen «Slik spiller du» (endringsprompt 11)
+
+En introvideo på 90 sekunder viser de ansatte hva spillet handler om før de spiller. Den er laget som en trailer, med
+raske klipp av ekte gameplay, korte tekster og egen chiptune-musikk. All tekst står på skjermen, så den gir mening
+uten lyd.
+
+**I spillet**
+- Startskjermen har knappen **«Slik spiller du»**. Den spiller videoen over hele vinduet.
+- Første gang noen åpner spillet, spør det: «Se introvideo» eller «Hopp over». Svaret huskes i nettleseren, så det
+  spørres bare én gang. I debug-modus spørres det aldri.
+- Videoen kan alltid hoppes over: knappen «Hopp over», Esc, eller et klikk eller trykk på videoen. Når den er
+  ferdig, kommer du tilbake til startskjermen.
+- Lyden følger innstillingene i spillet. Den er av som standard, og knappen «Lyd av / Lyd på» i hjørnet slår den på.
+- Videofilen lastes først når den vises, så spillet starter like raskt som før. Serveren sender mappen `video/`
+  (også i deler, så man kan hoppe i videoen).
+
+**Filene i `video/`**
+
+| Fil | Hva |
+| --- | --- |
+| `intro.webm` | Videoen som spilles i spillet (VP9 og Opus, 1920 × 1080, 30 bilder i sekundet, ca. 22 MB) |
+| `intro.mp4` | Samme video for intranettet (H.264 og AAC, ca. 19 MB) |
+| `intro_tekst.srt` | Undertekstfil med alle tekstene og tidene |
+| `intro_miniatyr.png` | Stillbilde på 1920 × 1080 med tittelen over et kaotisk øyeblikk, til intranettet |
+
+**Slik lager du videoen på nytt**
+
+Rediger `tools/trailer/manus.js` og kjør én kommando. Den tar ca. 3 minutter og trenger bare Chrome eller Edge
+(ikke ffmpeg eller andre programmer):
+
+```
+npm run trailer
+```
+
+Uten Node.js på Windows: `powershell -File tools/node.ps1 tools/trailer/make-trailer.js`.
+
+- **Manuset** (`manus.js`) har rekkefølgen, tekstene og klippene i én fil. Musikken går i 138 BPM, og alle klipp
+  starter på et taktslag.
+  - Hver tekst står minst 1,5 sekunder pluss 0,3 sekunder per ord.
+  - Ingen klipp er over 6 sekunder.
+  - Skriptet stopper med en melding hvis en regel brytes.
+- **Opptaket** foregår i spillets filmmodus (`?debug=film`). Testspilleren går, og spillet tas opp bilde for bilde i
+  1920 × 1080 med skarpe piksler.
+- **Effektene:** compositoren legger på tekstene, piksel-overgangene, ristingen og sakte film. Det er ingen blink.
+- **Lyden:** spillets egne lyder (lapper, nivåopp, «svisj» og «dunk») mikses under musikken der de skjedde.
+- **Musikken** er laget i kode (`tools/trailer/music.js`) og hentet ingen steder fra.
+- `--stills` lagrer i tillegg ett ferdig bilde fra hvert klipp, så du kan sjekke videoen uten å spille den av.
+
+**Filmmodus** (`?debug=film`) er bare for opptak og finnes bare i debug-modus:
+- HUD av og på, kamerazoom (1×, 1,5× eller 2×) som følger spilleren mykt med skarpe piksler, og udødelighet.
+- Testspilleren styrer med «regi»: gå til energidrikken, gå i ring rundt flokken, gå til punktet, stå stille.
+- Fast dag og rundeseed (`CONFIG.film`), så et klipp kan tas opp på nytt likt.
+- Oppsett av karakter, skin, tidspunkt, bygg, boss og hendelser for hvert klipp.
+- Topplisten viser oppdiktede navn (`CONFIG.film.leaderboard`). Ingen ekte navn eller resultater, og ingenting sendes
+  til serveren.
+
+Filmmodus endrer ikke reglene i spillet, og runder i filmmodus sendes aldri inn.
+
 ## Slik justerer du balansen
 
 Alle tall ligger i **`js/config.js`**, med en kommentar på hvert felt. Endre et tall, lagre og last

@@ -33,6 +33,7 @@
       </header>
       <p class="shift">Dagens vakt: <strong id="shiftDate"></strong></p>
       <button id="startButton" class="large primary">Start vakt</button>
+      <button id="introButton" class="large">Slik spiller du</button>
       <p class="explainer">
         Gå med <kbd>WASD</kbd> eller piltaster (dra fingeren på mobil).<br>
         Du hjelper automatisk – advokatene blir glade og legger igjen ticket-lapper.<br>
@@ -55,6 +56,27 @@
       </div>
       <p id="rotateHint" class="muted small rotateHint">Tips: Snu telefonen for størst mulig spillområde.</p>
     </div>
+  </div>
+
+  <!-- Endringsprompt 11: the first time, the game asks if the player wants to see the intro video (asked only once) -->
+  <div id="introAsk" class="screen" hidden>
+    <div class="panel medium">
+      <h2>Første vakt?</h2>
+      <p>Se en kort introvideo (1,5 minutter) om hvordan spillet fungerer.</p>
+      <button id="introYes" class="large primary">Se introvideo</button>
+      <button id="introNo" class="link">Hopp over</button>
+      <p class="muted small">Du finner den igjen under «Slik spiller du» på startskjermen.</p>
+    </div>
+  </div>
+
+  <!-- Endringsprompt 11: the intro video, over the whole window. The file is only loaded when it is shown. -->
+  <div id="introVideo" hidden>
+    <video id="introPlayer" playsinline preload="none" aria-label="Introvideo: Slik spiller du"></video>
+    <div class="introButtons">
+      <button id="introSound" type="button"></button>
+      <button id="introSkip" type="button" class="primary">Hopp over (Esc)</button>
+    </div>
+    <p id="introError" class="introError" hidden>Introvideoen kunne ikke spilles av her.</p>
   </div>
 
   <!-- Character select -->

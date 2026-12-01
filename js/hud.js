@@ -58,6 +58,8 @@ export class Hud {
     /** @type {HTMLCanvasElement | null} */
     this.minimap = null;
     this.minimapLast = 0;
+    /** @type {{x: number, y: number, w: number, h: number} | null} */
+    this.minimapRect = null;
     this.iconVersion = 0;
     this.iconDrawn = -1;
     /** @type {HTMLCanvasElement | null} */
@@ -323,6 +325,8 @@ export class Hud {
     if (this.minimap) {
       const mw = this.minimap.width, mh = this.minimap.height;
       const mx = rx + rw - m - mw, my = ry + xh + m;
+      // where the minimap was drawn last (device pixels; read by film mode to mark it in the intro video)
+      this.minimapRect = { x: mx, y: my, w: mw, h: mh };
       ctx.fillStyle = '#1d1626';
       ctx.fillRect(mx - 2 * s3, my - 2 * s3, mw + 4 * s3, mh + 4 * s3);
       ctx.fillStyle = '#c8d6e5';

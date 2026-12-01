@@ -257,6 +257,11 @@ strong { font-weight: normal; color: var(--primary-dark); }
 #matrixFx { position: fixed; z-index: 30; image-rendering: pixelated; cursor: pointer; background: transparent; }
 /* Endringsprompt 9: the game-over jumpscare covers the whole window, drawn in real device pixels */
 #jumpscare { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 10000; image-rendering: pixelated; cursor: pointer; background: transparent; }
+/* Endringsprompt 11: the intro video over the whole window (letterboxed, crisp pixels) */
+#introVideo { position: fixed; inset: 0; z-index: 9000; background: #000; }
+#introPlayer { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; cursor: pointer; }
+#introVideo .introButtons { position: absolute; right: 1em; bottom: 1em; display: flex; gap: 0.5em; }
+#introVideo .introError { position: absolute; inset: 40% 1em auto; text-align: center; color: #fff; }
 #noticeBoard li.matrix { background: #0d1a10; color: #c8ffd4; box-shadow: 0 0 0 0.2em #2fd06a; }
 #noticeBoard li.matrix small { color: #7dff9e; }
 @media (max-width: 760px) {

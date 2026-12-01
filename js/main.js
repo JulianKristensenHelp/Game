@@ -21,6 +21,10 @@ import * as ui from './ui.js';
 
 const { el } = ui;
 const DEBUG = new URLSearchParams(location.search).has('debug');
+/** Endringsprompt 11: film mode (?debug=film) for recording the intro video – debug only. */
+const FILM = DEBUG && new URLSearchParams(location.search).get('debug') === 'film';
+/** The film mode object (js/film.js) when FILM, otherwise null. @type {any} */
+let film = null;
 
 // ?utenGPU: all drawing happens on the CPU, as on an office PC without a graphics card (worst case for performance).
 if (new URLSearchParams(location.search).has('utenGPU')) {
@@ -96,7 +100,10 @@ let selectedSkins = (() => {
   return out;
 })();
 
+/** Film mode never saves the skins it shows. */
+let saveSkinsAllowed = true;
 function saveSkins() {
+  if (!saveSkinsAllowed) return;
   try {
     localStorage.setItem(SKIN_KEY, JSON.stringify(selectedSkins));
   } catch {
@@ -189,7 +196,7 @@ function selectCharacter(i, start) {
   if (selectedCharacter !== before) sound.play('click');
   ui.updateCharacterSelect(selectedCharacter, selectedSkins, 'character', settings.v.fewerFlashes);
   try {
-    localStorage.setItem(CHARACTER_KEY, String(selectedCharacter));
+    if (saveSkinsAllowed) localStorage.setItem(CHARACTER_KEY, String(selectedCharacter));
   } catch {
     /* ignore */
   }
@@ -233,12 +240,12 @@ function newRunSeed() {
 function startShift() {
   // Today's date in Norwegian time seeds the structure of the shift (the same for everyone all day); the run seed
   // makes the rest of the round new every time (see the Game constructor).
-  date = dateOslo();
+  date = film ? film.date : dateOslo();
   // Finish the figures that are not made yet (normally already done while the start screen is shown).
   renderer.fig.makeSome(1e9);
-  game = new Game(date, selectedCharacter, newRunSeed());
+  game = new Game(date, selectedCharacter, film ? film.seed : newRunSeed());
   // A replayed round (forced run seed) is for debugging only and is never submitted to the leaderboard
-  if (DEBUG && new URLSearchParams(location.search).get('seed')) game.debug.used = true;
+  if (DEBUG && (film || new URLSearchParams(location.search).get('seed'))) game.debug.used = true;
   // The skin is looks only: set after the game is made and never read by the game logic
   game.skin = selectedSkins[selectedCharacter] ?? 0;
   hud.portrait = renderer.fig.portrait(selectedCharacter, game.skin);
@@ -257,7 +264,7 @@ function startShift() {
   input.active = true;
   hud.iconsChanged();
   ui.showScreen('');
-  el('hudButtons').hidden = false;
+  el('hudButtons').hidden = !!film;
   mode = 'game';
   sound.play('click');
 }
@@ -500,6 +507,73 @@ async function submit(e) {
   }
 }
 
+// ---------- Intro video «Slik spiller du» (Endringsprompt 11) ----------
+
+/** When the intro video started (a tap skips it only after CONFIG.intro.tapSkipAfter). */
+let introStarted = 0;
+
+/** The video follows the game's sound settings (off by default: the video works without sound, with all text on screen). */
+function introVolume() {
+  const v = /** @type {HTMLVideoElement} */ (el('introPlayer'));
+  v.muted = settings.v.mute;
+  v.volume = Math.max(0, Math.min(1, settings.v.volume));
+  el('introSound').textContent = settings.v.mute ? 'Lyd av' : 'Lyd på';
+}
+
+/** Plays the intro video over the whole window. The file is only loaded now, so the game itself starts fast. */
+function showIntro() {
+  if (mode !== 'start' && mode !== 'introAsk') return;
+  mode = 'intro';
+  ui.showScreen('');
+  const v = /** @type {HTMLVideoElement} */ (el('introPlayer'));
+  el('introError').hidden = true;
+  if (!v.getAttribute('src')) v.src = CONFIG.intro.file;
+  v.currentTime = 0;
+  introVolume();
+  el('introVideo').hidden = false;
+  introStarted = performance.now();
+  v.play().catch(() => {
+    // the browser would not start it with sound: try once more without
+    v.muted = true;
+    v.play().catch(() => {
+      el('introError').hidden = false;
+    });
+  });
+  /** @type {HTMLElement} */ (el('introSkip')).focus();
+}
+
+function closeIntro() {
+  if (mode !== 'intro') return;
+  const v = /** @type {HTMLVideoElement} */ (el('introPlayer'));
+  v.pause();
+  el('introVideo').hidden = true;
+  toStart();
+}
+
+/** The first-time question: the answer is remembered locally, so it is only asked once. */
+function answerIntro(watch) {
+  try {
+    localStorage.setItem(CONFIG.intro.askKey, watch ? 'sett' : 'hoppet');
+  } catch {
+    /* ignore */
+  }
+  if (watch) showIntro();
+  else toStart();
+}
+
+function askIntroFirstTime() {
+  let asked = true;
+  try {
+    asked = !!localStorage.getItem(CONFIG.intro.askKey);
+  } catch {
+    /* no storage: do not nag */
+  }
+  if (asked || DEBUG) return;
+  mode = 'introAsk';
+  ui.showScreen('introAsk');
+  /** @type {HTMLElement} */ (el('introYes')).focus();
+}
+
 // ---------- Events from the game → sound and HUD ----------
 
 function handleEvents() {
@@ -604,7 +678,14 @@ const perf = {
   slowTime: 0, goodTime: 0,
 };
 
+/** The browser's frame loop. In film mode with the manual clock, film.frame() drives frame() instead (one per video frame). */
 function onFrame(ms) {
+  if (!film || !film.manual) frame(ms);
+  requestAnimationFrame(onFrame);
+}
+
+/** One frame: the game logic on its fixed time step, then drawing. */
+function frame(ms) {
   const now = ms / 1000;
   const dt = Math.min(0.25, Math.max(0, now - previous));
   previous = now;
@@ -617,6 +698,8 @@ function onFrame(ms) {
     while (acc >= DT && step < CONFIG.maxTicksPerFrame) {
       let [ix, iy] = input.direction();
       if (stress) [ix, iy] = stressInput();
+      // Film mode: the test player steers (with «regi»), unless a key is held
+      else if (film && film.steering && ix === 0 && iy === 0) [ix, iy] = film.steer(game);
       game.tick(ix, iy);
       acc -= DT;
       step++;
@@ -632,9 +715,11 @@ function onFrame(ms) {
     if (stress) stressTick(dt);
     if (game.status === 'levelUp') {
       if (stress) game.chooseCard(0);
+      // film mode: a level-up the shot is not about is chosen off screen by the test player
+      else if (film && film.autoCards) film.autoChoose(game);
       else openLevelUp();
     } else if (game.status === 'package') {
-      if (stress) game.closePackage();
+      if (stress || (film && film.autoCards)) game.closePackage();
       else openPackage();
     } else if (game.status === 'done') {
       input.active = false;
@@ -676,7 +761,6 @@ function onFrame(ms) {
     if (ms > stress.maxMs) stress.maxMs = ms;
     if (ms > 1000 / 60) stress.slowFrames++;
   }
-  requestAnimationFrame(onFrame);
 }
 
 /** Keeps track of FPS and adjusts quality automatically (visual only – never the game logic). */
@@ -696,7 +780,8 @@ function measurePerf(dt, msUpdate, msDraw) {
     y.time = 0;
     if (DEBUG) showDebug();
   }
-  if (mode !== 'game' || document.hidden) return;
+  // Film mode records in full quality (its manual clock is not the screen's frame rate)
+  if (mode !== 'game' || document.hidden || film) return;
   const K = CONFIG.quality;
   const ms = dt * 1000;
   if (ms > K.limitMs) {
@@ -734,6 +819,23 @@ const logo = /** @type {HTMLCanvasElement} */ (el('logo'));
 /** @type {CanvasRenderingContext2D} */ (logo.getContext('2d')).drawImage(icon('powerCycle'), 0, 0);
 
 el('startButton').addEventListener('click', showCharacterSelect);
+el('introButton').addEventListener('click', () => showIntro());
+el('introYes').addEventListener('click', () => answerIntro(true));
+el('introNo').addEventListener('click', () => answerIntro(false));
+el('introSkip').addEventListener('click', closeIntro);
+el('introSound').addEventListener('click', () => {
+  swapSound();
+  introVolume();
+});
+el('introPlayer').addEventListener('pointerdown', (e) => {
+  // a tap or click on the video skips it (not in the first moment, so the tap that started it does not end it)
+  e.preventDefault();
+  if (performance.now() - introStarted > CONFIG.intro.tapSkipAfter * 1000) closeIntro();
+});
+el('introPlayer').addEventListener('ended', closeIntro);
+el('introPlayer').addEventListener('error', () => {
+  el('introError').hidden = false;
+});
 el('characterStart').addEventListener('click', () => confirmCharacter());
 el('characterBack').addEventListener('click', toStart);
 el('newShiftButton').addEventListener('click', startShift);
@@ -786,6 +888,18 @@ jumpscareCanvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  // The intro video: Esc skips it (the buttons work with Enter/Space as usual)
+  if (mode === 'intro') {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      closeIntro();
+    }
+    return;
+  }
+  if (mode === 'introAsk') {
+    if (e.code === 'Escape') answerIntro(false);
+    return;
+  }
   if (mode === 'jumpscare') {
     e.preventDefault();
     if (!e.repeat) jumpscare.input();
@@ -829,13 +943,16 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Pause automatically when the tab or window loses focus (also when fullscreen is exited with Esc).
-window.addEventListener('blur', pause);
+// Pause automatically when the tab or window loses focus (also when fullscreen is exited with Esc). Not in film mode,
+// where the recorder drives the game in a window that never has focus.
+window.addEventListener('blur', () => {
+  if (!film) pause();
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause();
+  if (document.hidden && !film) pause();
 });
 document.addEventListener('fullscreenchange', () => {
-  if (!isFullscreen()) pause();
+  if (!isFullscreen() && !film) pause();
   setTimeout(fit, 50);
 });
 window.addEventListener('resize', fit);
@@ -1140,7 +1257,7 @@ if (DEBUG) {
     if (game.status === 'package' && mode === 'game') openPackage();
   });
   // Make the game available in the console for testing.
-  Object.defineProperty(window, 'hds', { get: () => ({ game, CONFIG, mode, renderer, hud, input, settings, perf, startStressTest, jumpscare }) });
+  Object.defineProperty(window, 'hds', { get: () => ({ game, CONFIG, mode, renderer, hud, input, settings, perf, startStressTest, jumpscare, film }) });
 }
 
 // The client's own pixel art for the four playable characters (assets/karakterer/) must be loaded before anything is drawn.
@@ -1153,6 +1270,8 @@ renderer.fig.makeAllSkins();
 fit();
 updateSoundButtons();
 toStart();
+// Endringsprompt 11: new players are asked once if they want to see the intro video (never in debug mode)
+askIntroFirstTime();
 const debugParam = new URLSearchParams(location.search).get('debug') ?? '';
 if (debugParam === 'karakterer') ui.showCharacterPreview(renderer.fig, jumpscare.images);
 // ?debug=jumpscare: plays the game-over jumpscare right away (over the start screen), then back to the start
@@ -1162,6 +1281,62 @@ if (debugParam === 'jumpscare') {
 }
 // ?debug=boss1 … boss4: straight to that boss (after the figures are made)
 if (/^boss[1-4]$/.test(debugParam)) setTimeout(() => startBossTest(Number(debugParam.slice(4))), 300);
+// ?debug=film (Endringsprompt 11): film mode for recording the intro video (see js/film.js). «&opptak» hides the debug
+// panel (the recorder uses it).
+if (FILM) {
+  const { installFilm } = await import('./film.js');
+  film = installFilm({
+    game: () => game,
+    mode: () => mode,
+    renderer, hud, input, sound, settings, gameCanvas, hudCanvas,
+    frame,
+    startShift,
+    showCharacterSelect,
+    selectCharacter: (i) => selectCharacter(i, false),
+    changeSkin: (delta) => changeSkin(delta),
+    // straight to a skin, without the sound and the slide (not saved: film mode never changes the player's choices)
+    changeSkinTo: (i, skin) => {
+      selectedSkins[i] = Math.max(0, Math.min(CONFIG.characters[i].skins.length - 1, skin));
+    },
+    chooseCard,
+    showEnd,
+    toStart,
+    handleEvents,
+    fit,
+    unlockCards: () => {
+      cardsReady = 0;
+    },
+  });
+  film.steering = true;
+  // the selected skins are not saved in film mode
+  saveSkinsAllowed = false;
+  if (new URLSearchParams(location.search).has('opptak')) el('debug').hidden = true;
+  else addFilmButtons();
+  /** @type {any} */ (window).filmReady = true;
+}
+
+/** The film buttons in the debug panel (HUD, zoom, the bot's direction, the manual clock). */
+function addFilmButtons() {
+  const row = /** @type {HTMLElement} */ (document.querySelector('.debugButtons'));
+  const add = (text, fn) => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.className = 'film';
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fn();
+    });
+    row.prepend(b);
+  };
+  add('Film: HUD av/på', () => film.setHud(!film.hudOn));
+  add('Film: zoom 1× / 1,5× / 2×', () => film.setZoom(film.zoom === 1 ? 1.5 : film.zoom === 1.5 ? 2 : 1));
+  add('Film: bot auto', () => film.act({ do: 'bot', bot: { mode: 'auto' } }));
+  add('Film: bot til drikken', () => film.act({ do: 'bot', bot: { mode: 'drink' } }));
+  add('Film: bot i ring', () => film.act({ do: 'bot', bot: { mode: 'circle', r: 90 } }));
+  add('Film: bot til punktet', () => film.act({ do: 'bot', bot: { mode: 'capture' } }));
+  add('Film: bot står stille', () => film.act({ do: 'bot', bot: { mode: 'still' } }));
+  add('Film: bot av/på', () => (film.steering = !film.steering));
+}
 
 // Make all the figure variants while the start screen is shown. The atlases must never change during play
 // (that forces the browser to copy the whole atlas again and causes stutter).

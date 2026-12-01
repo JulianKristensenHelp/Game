@@ -230,9 +230,11 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png',
   '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  // Endringsprompt 11: the intro video («Slik spiller du»), its subtitles and thumbnail
+  '.webm': 'video/webm', '.mp4': 'video/mp4', '.srt': 'text/plain; charset=utf-8',
 };
 /** Only these are served openly on the web (not the server folder or the database). */
-const OPEN = ['/index.html', '/css/', '/js/', '/fonts/', '/assets/'];
+const OPEN = ['/index.html', '/css/', '/js/', '/fonts/', '/assets/', '/video/'];
 
 function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -304,7 +306,21 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('Fant ikke siden.');
       }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      const type = MIME[path.extname(file)] || 'application/octet-stream';
+      // Video is sent in parts when the browser asks for a range (needed to jump around in the video)
+      const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+      if (range && type.startsWith('video/')) {
+        const size = content.length;
+        const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2] || 0));
+        const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+        if (start >= size || start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+          return res.end();
+        }
+        res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'no-cache' });
+        return res.end(req.method === 'HEAD' ? undefined : content.subarray(start, end + 1));
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ...(type.startsWith('video/') ? { 'Accept-Ranges': 'bytes' } : {}) });
       res.end(req.method === 'HEAD' ? undefined : content);
     });
   } catch (error) {

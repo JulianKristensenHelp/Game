@@ -351,6 +351,44 @@ export const CONFIG = {
     soundCap: 0.35,
   },
 
+  /**
+   * Endringsprompt 11: the intro video («Slik spiller du»). The file is only loaded when it is shown, so it never
+   * slows the start of the game. askKey = remembered locally once the player has answered the first-time question.
+   */
+  intro: {
+    /** WebM (VP9 + Opus) is played in the game; the MP4 copy is for the intranet. */
+    file: 'video/intro.webm',
+    askKey: 'hds_intro_spurt',
+    /** The «Hopp over» button can be pressed at once; a tap on the video also skips after this many seconds. */
+    tapSkipAfter: 0.6,
+  },
+
+  /**
+   * Endringsprompt 11: film mode (?debug=film) for recording the intro video. Debug only; never in a normal round.
+   * The shots themselves (what each one sets up) are in tools/trailer/manus.js.
+   */
+  film: {
+    /** «Dagens vakt» and run seed for every round started in film mode, so a shot can be recorded again identically. */
+    date: '2026-12-01', seed: 'f11m0000',
+    /** How good the steering test player is (0–1), and how much of its dodging is mixed into a directed walk. */
+    botSkill: 0.95, dodge: 0.3,
+    /** How fast the zoom eases to a new value, and how softly the zoomed camera follows the player (per second). */
+    zoomEase: 4, followEase: 6,
+    /** Settings used for the footage (not saved): a large minimap, frustration bars and hit numbers off. */
+    settings: { minimap: 'large', bars: false, hitNumbers: false, shake: true, fewerFlashes: false, jumpscare: true },
+    /** The example leaderboard shown in film mode: made-up names only, never real people or real results. */
+    leaderboard: [
+      { name: 'Ctrl-Alt-Delia', character: 'k2', skin: 3, score: 412870, time: 912, helped: 2391, maxMult: 3.5, fired: false },
+      { name: 'TonerTornado', character: 'k1', skin: 1, score: 388140, time: 897, helped: 2210, maxMult: 3.3, fired: false },
+      { name: 'Passord123', character: 'k4', skin: 2, score: 301560, time: 851, helped: 1987, maxMult: 3.1, fired: true },
+      { name: 'Wi-Fi-Vikingen', character: 'k3', skin: 0, score: 287300, time: 830, helped: 1902, maxMult: 3, fired: false },
+      { name: 'Skru-av-sjefen', character: 'k1', skin: 3, score: 240990, time: 788, helped: 1715, maxMult: 2.8, fired: true },
+      { name: 'Kabelkaos', character: 'k3', skin: 2, score: 198420, time: 741, helped: 1590, maxMult: 2.6, fired: false },
+      { name: 'Mus uten batteri', character: 'k4', skin: 0, score: 151800, time: 702, helped: 1402, maxMult: 2.4, fired: true },
+      { name: 'Ping-pong-proffen', character: 'k2', skin: 1, score: 120550, time: 655, helped: 1255, maxMult: 2.3, fired: false },
+    ],
+  },
+
   /** The «Haster!» ("Urgent!") sender: keeps its distance and sends emails («Haster!!!») at the player. */
   sender: {
     name: '«Haster!»-avsender', from: 150, frustration: 50, speed: 40, radius: 7, damage: 9, points: 40,

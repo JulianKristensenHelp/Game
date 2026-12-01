@@ -1,6 +1,6 @@
 {
   "name": "help-desk-survivors",
-  "version": "7.6.1",
+  "version": "7.7.0",
   "description": "«Har du prøvd å skru den av og på?» – Help Desk Survivors",
   "type": "module",
   "private": true,
@@ -9,7 +9,8 @@
     "simulate": "node tools/simulate.js",
     "build-font": "node tools/build-font.js",
     "measure-weapons": "node tools/measure-weapons.js",
-    "bot-test": "node tools/bot-test.js"
+    "bot-test": "node tools/bot-test.js",
+    "trailer": "node tools/trailer/make-trailer.js"
   },
   "engines": {
     "node": ">=22.5"

@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 
 /** Each sound: tones [frequency, start, duration, waveform, volume, end frequency], and max concurrent. */
-const SOUNDS = {
+export const SOUNDS = {
   ticket: { max: 3, tones: [[1250, 0, 0.06, 'sine', 0.35, 1500]] },
   happy: { max: 4, tones: [[660, 0, 0.07, 'triangle', 0.3, 880], [990, 0.05, 0.06, 'sine', 0.2, 1320]] },
   level: { max: 1, tones: [[523, 0, 0.1, 'triangle', 0.5], [659, 0.1, 0.1, 'triangle', 0.5], [784, 0.2, 0.18, 'triangle', 0.5]] },
@@ -49,8 +49,8 @@ const SOUNDS = {
   thud: { max: 1, cap: true, tones: [[110, 0, 0.22, 'sine', 0.7, 45], [70, 0, 0.12, 'triangle', 0.4, 40]] },
 };
 
-/** Computes a sound as raw audio samples (done once per sound). */
-function synthesize(ctx, def) {
+/** Computes a sound as raw audio samples (done once per sound). Exported for the intro video's sound mix. */
+export function synthesize(ctx, def) {
   const rate = ctx.sampleRate;
   let lengthPx = 0;
   for (const [, start, duration] of def.tones) lengthPx = Math.max(lengthPx, start + duration + 0.02);

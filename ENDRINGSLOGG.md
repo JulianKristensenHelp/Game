@@ -1,5 +1,77 @@
 # Endringslogg
 
+## Versjon 7.7 – 1. desember 2026 (endringsprompt 11: introvideo)
+
+Bygget på versjon 7.6.1. Balansen og oppførselen i spillet er uendret: simulatoren gir de samme rundene, og
+determinismen holder fortsatt. Ingenting av det den andre utvikleren har laget, er endret.
+
+### Introvideoen
+- **Videoen:** 89,8 sekunder i 1920 × 1080 og 30 bilder i sekundet.
+  - Den følger storyboardet: kald åpning med en klokke som tikker til 08:00, tittelen, karakterene og kontrollene.
+  - Deretter advokatene, nivåopp, kombinasjonene med The Matrix, energidrikk og capture-punkt.
+  - Så alle fire bossene, en nedtelling som går til null med Thomas-jumpscaren, kaos og dagens toppliste.
+  - Den avslutter på startskjermen.
+- **Leveranse i `video/`:** `intro.mp4` (H.264 og AAC, 19 MB), `intro.webm` (VP9 og Opus, 22 MB), `intro_tekst.srt`
+  og `intro_miniatyr.png`.
+- **Ekte opptak:** all gameplay er tatt opp fra spillet. Testspilleren går, og opptaket tas bilde for bilde, så det er
+  jevnt selv om maskinen er treg.
+- **Trailer-stil:**
+  - Klippene er 0,9–5,2 sekunder og starter på taktslagene.
+  - Nærbilder med zoom, sakte film når kombinasjonskortet velges, og overganger der bildet pikslifiseres.
+  - Ristinger på de store slagene, og «versus»-bånd for bossene.
+  - Tekstene spretter inn, skrives ut eller smeller inn.
+  - Ingen blink og ingen strobe.
+- **Tekstene:** norsk bokmål, én om gangen, og «hjelpemidler» overalt.
+  - Hver tekst står minst 1,5 sekunder pluss 0,3 sekunder per ord. Manuset sjekker det selv.
+  - Noen tekster er kortet litt ned for å holde videoen under 90 sekunder: «Hent den selv.», «Snacks på Jacobs? Grip
+    sjansen!», «Lenger vakt, flere poeng.», «Velg klokt.» og «IT-trøbbelet».
+- **Bossnavnene** hentes fra spillet. Boss 3 heter derfor «ANONYMOUS OG VENNINNENE» i videoen, som i spillet, og ikke
+  «Fiske-Frida og venninnene» som i prompten.
+- **Humor:** advokatenes egne snakkebobler («Skjermen er svart!», «Printeren virker ikke!», «Hvor er Teams-lenka?»)
+  og bossenes egne replikker i HUD-en.
+- **Musikk:** et eget chiptune-spor på 138 BPM, laget i kode. Det er rolig i åpningen, med full energi fra tittelen og
+  et løft (en hel tone opp) under bossene og kaoset. Under nedtellingen er det bare et hjerteslag, og sporet avslutter
+  med et slag på siste tekst.
+- **Lyd:** spillets egne lyder mikses under musikken. Nivået er jevnt (ca. −12 dB etter åpningen) og uten brå smell.
+- **Toppliste:** bare oppdiktede navn, som «Ctrl-Alt-Delia», «TonerTornado» og «Passord123».
+
+### I spillet
+- **Knappen «Slik spiller du»** på startskjermen spiller videoen over hele vinduet.
+- **Første gang** spør spillet «Se introvideo» eller «Hopp over», og svaret huskes lokalt.
+- **Hoppe over:** knapp, Esc, eller et klikk eller trykk på videoen.
+- **Lyd:** følger lydinnstillingene, med en egen lydknapp.
+- **Lasting:** videoen lastes først når den vises.
+- **Serveren** sender nå mappen `video/`, med videotyper og deler (Range), så man kan hoppe i videoen.
+
+### Verktøy (bare debug)
+- **Filmmodus** (`?debug=film`, `js/film.js`):
+  - Styrt klokke for opptak bilde for bilde.
+  - HUD av og på, myk kamerazoom med skarpe piksler, og udødelighet.
+  - Snarveier: tid, hjelpemidler på et nivå, kombinasjoner, passive, The Matrix, boss, hendelse, capture-punkt,
+    karakter og skin.
+  - Fast dag og rundeseed, og testspilleren med regi (drikken, ringen, punktet, bossen, en retning).
+  - Spillets touch-joystick vises.
+  - Nivåopp velges utenfor bildet når klippet ikke handler om dem, og rutine-bannere skjules.
+  - Filmmodus lagrer aldri valg, og runder sendes aldri inn.
+- **`tools/trailer/`:**
+  - `manus.js` har manuset og tidslinjen.
+  - `make-trailer.js` er opptakeren: en lokal server og headless Chrome eller Edge over DevTools-protokollen.
+  - `compositor.html` og `compositor.js` legger på tekst og effekter og koder med WebCodecs.
+  - `music.js` lager musikken, og `mux.js` skriver MP4 og WebM.
+  - Ingen avhengigheter: ffmpeg trengs ikke.
+- **`npm run trailer`** lager alt på nytt på ca. 3 minutter.
+- **Små endringer:**
+  - `sound.js` eksporterer lydlista, så videoen bruker nøyaktig de samme lydene.
+  - HUD-en husker hvor minikartet står, så videoen kan markere det.
+
+### Kontrollert
+- **Simulatoren:** determinisme JA, utseende påvirker ikke spillet JA, og rundeseed og Dagens vakt JA.
+- **Typesjekken:** uendret (4 gamle advarsler i `input.js`).
+- **Stresstest** i `?debug&utenGPU`, 40 s med 400 advokater: snitt 119 FPS, laveste 112, og minne 3,8 → 5,0 MB.
+- **Avspilling i nettleseren:**
+  - Begge filene spilles av med lyd, og man kan hoppe til 60 s.
+  - «Slik spiller du», førstegangsspørsmålet og Esc er testet.
+
 ## Versjon 7.6.1 – 1. desember 2026 (nye jumpscare-bilder)
 
 Bygget på versjon 7.6. Bare bildene og bildetabellen i jumpscaren er byttet. Ingenting av det den andre utvikleren

@@ -10,7 +10,7 @@ import { statValue, weaponLevel } from './upgrades.js';
 /** @returns {HTMLElement} */
 export const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
-const SCREENS = ['start', 'characterSelect', 'levelUp', 'package', 'pause', 'settings', 'gameOver'];
+const SCREENS = ['start', 'characterSelect', 'levelUp', 'package', 'pause', 'settings', 'gameOver', 'introAsk'];
 
 /** Where the portraits come from (set by main.js): character no. i in skin no. skin. @type {(i: number, skin?: number) => CanvasImageSource} */
 let portraitSource = () => document.createElement('canvas');
