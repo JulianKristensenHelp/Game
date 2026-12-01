@@ -308,7 +308,8 @@ export const CONFIG = {
   jumpscare: {
     /**
      * The client's pixel art, used exactly as it is, always nearest-neighbour. cross = arms out, cross mouth (frames
-     * 1–5), shout = the same pose shouting (frames 6–13), both 128 × 72. portrait/figure only for the preview.
+     * 1–5), shout = the same pose shouting (frames 6–13), both 128 × 124 (whole figure, from jumpscare_v2).
+     * portrait/figure only for the preview.
      */
     images: {
       cross: 'assets/thomas/jumpscare_thomas_sur.png', shout: 'assets/thomas/jumpscare_thomas_roper.png',
@@ -321,20 +322,25 @@ export const CONFIG = {
     /**
      * The 13 frames: img = which image, h = its height as a fraction of the screen height, y = where its centre is
      * (fraction of the screen height from the top; always centred sideways), rot = rotation in degrees as in the
-     * prompt's table (negative = tilted clockwise on screen, so his left side is higher, as in the reference GIF).
+     * reference (negative = tilted clockwise on screen, so his left side is higher). Measured from the jumpscare_v2
+     * preview GIF by fitting the images to each frame; frames 10–13 smoothed, the GIF's jitter there is the shake.
+     * From frame 8 he is larger than the screen, so the camera ends on his shouting face.
      */
     frames: [
-      { img: 'cross', h: 0.26, y: 0.30, rot: -18 }, { img: 'cross', h: 0.32, y: 0.31, rot: -11 }, { img: 'cross', h: 0.40, y: 0.32, rot: -6 },
-      { img: 'cross', h: 0.48, y: 0.33, rot: -2 }, { img: 'cross', h: 0.58, y: 0.34, rot: 0 },
-      { img: 'shout', h: 0.67, y: 0.35, rot: 0 }, { img: 'shout', h: 0.80, y: 0.36, rot: 0 }, { img: 'shout', h: 0.90, y: 0.37, rot: 0 },
-      { img: 'shout', h: 1.02, y: 0.38, rot: 0 }, { img: 'shout', h: 1.18, y: 0.39, rot: 0 }, { img: 'shout', h: 1.38, y: 0.40, rot: 0 },
-      { img: 'shout', h: 1.60, y: 0.41, rot: 0 }, { img: 'shout', h: 1.89, y: 0.42, rot: 0 },
+      { img: 'cross', h: 0.44, y: 0.392, rot: -18 }, { img: 'cross', h: 0.55, y: 0.425, rot: -11 },
+      { img: 'cross', h: 0.69, y: 0.464, rot: -6 }, { img: 'cross', h: 0.82, y: 0.504, rot: -2 },
+      { img: 'cross', h: 0.99, y: 0.549, rot: 0 },
+      { img: 'shout', h: 1.16, y: 0.592, rot: 0 }, { img: 'shout', h: 1.38, y: 0.650, rot: 0 },
+      { img: 'shout', h: 1.54, y: 0.693, rot: 0 }, { img: 'shout', h: 1.76, y: 0.747, rot: 0 },
+      { img: 'shout', h: 2.04, y: 0.817, rot: 0 }, { img: 'shout', h: 2.37, y: 0.903, rot: 0 },
+      { img: 'shout', h: 2.76, y: 1.000, rot: 0 }, { img: 'shout', h: 3.25, y: 1.125, rot: 0 },
     ],
     /**
      * Shake from frame no. «shakeFrom» (1-based) to the last: each frame is moved up to «shake» × the screen height in
-     * a random direction. With reduced flashing × «shakeReduced»; with «Skjermristing» off, none.
+     * a random direction (the v2 GIF jitters about 2–3 % of the height). With reduced flashing × «shakeReduced»; with
+     * «Skjermristing» off, none.
      */
-    shakeFrom: 10, shake: 0.012, shakeReduced: 0.25,
+    shakeFrom: 10, shake: 0.025, shakeReduced: 0.25,
     /** Black after the last frame before the text appears. */
     blackGap: 0.12,
     /** «DU HAR FÅTT SPARKEN»: colour, width (fraction of the screen width), how long it stays, and the least before it can be clicked away. */

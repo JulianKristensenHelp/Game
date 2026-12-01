@@ -1,5 +1,22 @@
 # Endringslogg
 
+## Versjon 7.6.1 – 1. desember 2026 (nye jumpscare-bilder)
+
+Bygget på versjon 7.6. Bare bildene og bildetabellen i jumpscaren er byttet. Ingenting av det den andre utvikleren
+har laget, er endret.
+
+- **Nye bilder fra `jumpscare_v2`:** alle fire filene i `assets/thomas/` er byttet ut. `jumpscare_thomas_sur.png`
+  og `jumpscare_thomas_roper.png` er nå helfigur på 128 × 124 (var 128 × 72). `figur_thomas.png` og
+  `portrett_thomas.png` er også nye versjoner.
+- **Ny bildetabell** (`CONFIG.jumpscare.frames`): størrelse, midtpunkt og rotasjon for hvert av de 13 bildene er
+  målt fra den nye `forhandsvisning_jumpscare.gif` ved å legge bildene over hver ramme og finne beste treff.
+  - Han kommer inn skjevt (−18° til 0° på bilde 1–5), vokser fra ca. 44 % av skjermhøyden og flytter seg nedover.
+  - Bilde 13 ender med det ropende ansiktet over hele skjermen.
+  - Bilde 10–13 er glattet, fordi GIF-ens hakking der er ristingen.
+- **Ristingen** på bilde 10–13 er økt fra 1,2 % til 2,5 % av skjermhøyden, som i den nye GIF-en. Reduserte
+  blinkeffekter og «Skjermristing» virker som før.
+- Tider, lyd, tekst og alt annet er uendret. GIF-en ligger fortsatt ikke i prosjektet.
+
 ## Versjon 7.6 – 1. desember 2026 (endringsprompt 10)
 
 Bygget på versjon 7.5. Bare selve hoppet i jumpscaren er byttet. Alt annet fra endringsprompt 9 er uendret, også

@@ -604,8 +604,8 @@ andre spill. Det er ment å være morsomt, ikke skummelt.
 | ca. 4 s | Slutt-skjermen med statistikken (ca. 3,1 s etter siste bilde) |
 
 Detaljer:
-- **Bildene:** Thomas er alltid sentrert vannrett. Han starter skjevt og retter seg opp, og på de siste bildene går
-  han langt utenfor kantene. Rotasjonen er med klokka på skjermen (venstre side høyest), som i
+- **Bildene:** Thomas er alltid sentrert vannrett. Han kommer som helfigur, starter skjevt og retter seg opp, og
+  zoomen ender på det ropende ansiktet, som fyller skjermen på bilde 13. Rotasjonen er med klokka på skjermen (venstre side høyest), som i
   `forhandsvisning_jumpscare.gif`.
 - **Skarp skalering:** begge bildene tegnes med nærmeste nabo, også når de roteres.
 - **Risting:** på bilde 10–13 flyttes bildet litt i tilfeldig retning for hvert bilde. Med reduserte blinkeffekter
@@ -620,7 +620,7 @@ Detaljer:
 - **Lyd:** «svisj» og «dunk» lages i koden, uten lydfiler. De følger volum og demping og har et fast tak på
   lydstyrken (`jumpscare.soundCap`). Lyden er av som standard, og jumpscaren virker like godt uten.
 - **Bildene** er oppdragsgivers egne og ligger i `assets/thomas/`:
-  - `jumpscare_thomas_sur.png` og `jumpscare_thomas_roper.png` (128 × 72, armene ut) brukes i hoppet;
+  - `jumpscare_thomas_sur.png` og `jumpscare_thomas_roper.png` (128 × 124, helfigur med armene ut) brukes i hoppet;
   - `figur_thomas.png` og `portrett_thomas.png` vises i forhåndsvisningen.
 
   Alle lastes ved oppstart, så det blir ikke noe hakk. Bildet fra endringsprompt 9 (`jumpscare_thomas.png`) er
