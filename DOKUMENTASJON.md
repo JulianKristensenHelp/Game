@@ -58,6 +58,13 @@ Menyen «Innstillinger» nås fra startskjermen og pausemenyen. Alt lagres lokal
 | Reduserte blinkeffekter | av/på | på hvis nettleseren melder «redusert bevegelse» |
 | Trefftall over advokatene | av/på | på |
 | Frustrasjonsbarer | av/på | på (partnerne har bar uansett) |
+| Jumpscare når du får sparken | av/på | på (av: rett til den svarte skjermen med «DU HAR FÅTT SPARKEN») |
+
+**«Våpen» heter «hjelpemidler» i spillet (endringsprompt 9).** All tekst spilleren ser, sier «hjelpemiddel» og
+«hjelpemidler». Det gjelder kortene, passivtekstene, statistikken, slutt-skjermen og oppslagstavla, for eksempel
+«Nytt hjelpemiddel (2 av 4 plasser brukt)» og «Mest effektive hjelpemiddel». Kode, filer og nøkler i
+konfigurasjonen heter fortsatt `weapons` osv. Denne dokumentasjonen bruker fortsatt ordet «våpen» i de tekniske
+delene.
 
 Uansett spillstørrelse og skjerm ser alle nøyaktig like stort område av kartet (640 × 360 piksler).
 Er skjermen ikke 16:9, fylles kantene med en rolig ramme. «Tilbakestill til standard» setter alt tilbake.
@@ -524,12 +531,12 @@ til dag. Alt står i `CONFIG.events`.
 ## Bossene
 
 Bossene kommer i fast rekkefølge, og de er obligatoriske: går nedtellingen ut før bossen er hjulpet, får
-spilleren **sparken**. Spillet fryser kort, bossen ser skuffet ut, «DU HAR FÅTT SPARKEN!» vises, og slutt-skjermen
-sier hvilken boss det var. Poengene kan likevel sendes inn, og topplisten viser en liten flytteeske ved runden.
+spilleren **sparken**. Da kommer jumpscaren med sjefen Thomas (se «Game over» under), og slutt-skjermen sier hvilken
+boss det var. Poengene kan likevel sendes inn, og topplisten viser en liten flytteeske ved runden.
 
 | Tid | Boss | Nedtelling | Angrep |
 | --- | --- | --- | --- |
-| 3:00 | Nørdic-konsulenten | 120 s | Ventemusikk i en ring (sinker), ticket som deler seg i tre, «Vi ringer deg tilbake» (kan ikke hjelpes i 3 s) |
+| 3:00 | Nørdic-konsulenten | 120 s | «Du er nummer 47 i køen»: små lilla Wi-Fi-ikoner i en ring (sinker), ticket som deler seg i tre, «Vi ringer deg tilbake» (kan ikke hjelpes i 3 s) |
 | 6:00 | Multifunksjonsmonsteret | 120 s | CMYK-patroner som blir blekkdammer, utskriftsjobb på 400 sider, papirstopp (dobbel hjelp i 3 s) |
 | 9:00 | Anonymous og venninnene | 120 s | «Klikk på lenken!» (fiskekrok som drar deg mot henne), silderegn, videresendt svindel-e-post (fra venninnene), lokkemat |
 | 12:00 | Johan (siste boss) | 150 s | Spurt, kalenderinvitasjoner, «Alle på møte!», og fra halv frustrasjon også de tidligere bossenes angrep |
@@ -544,7 +551,13 @@ sier hvilken boss det var. Poengene kan likevel sendes inn, og topplisten viser 
 - **Utseendet** står i js/figures.js (NORDIC for konsulenten, drawPrinterBoss for printeren), js/johan.js (Johan,
   figur og portrett) og js/frida.js (Anonymous og venninnene). Johan og Anonymous er tegnet i samme stil som
   oppdragsgivers karakterbilder: 1 piksel detalj, fargede omriss og myk skyggelegging med lys fra venstre. Nørdic er
-  et oppdiktet firma med egen logo (krøllparenteser rundt en N) i skoggrønt og lime.
+  et oppdiktet firma med egen logo (krøllparenteser rundt en N) i oransje og marineblå (endringsprompt 9, var skoggrønt og lime).
+
+**Nørdic-konsulenten (endringsprompt 9)** har oransje genser med mørkere oransje skygger. Teksten «NØRDIC» og
+logoen «{N}» er mørk marineblå, så de synes godt mot oransje. Det gjelder også portrettet, posene og glad-bildet.
+Musikknotene i køangrepet er byttet med små Wi-Fi-ikoner i lilla, en prikk med to buer over. Lilla skiller seg fra
+spillerens turkise og gule effekter og fra de rødtonede fiendeskuddene. Ikonene oppfører seg nøyaktig som notene
+gjorde. Bare utseendet er endret, ikke tallene eller oppførselen.
 
 **Anonymous og venninnene (boss 3):** en hjertelig bestemor (64 × 64) med grått hår i knute, briller i kjede,
 strikket cardigan, håndveske og fiskestang, og to mindre venninner (32 × 40) i egne strikkeklær med mobiltelefon.
@@ -565,6 +578,56 @@ maks 3 samtidig, og de forsvinner når Anonymous er hjulpet. Alt står i `CONFIG
 - **Bildet av Johan** er bare brukt som forelegg. Det ligger ikke i prosjektet og publiseres ikke.
 - **Test en boss direkte:** <http://localhost:3000/?debug=boss1> til `?debug=boss4` hopper rett til boss 1–4 med
   et typisk bygg for tidspunktet (knappene «Boss 1–4» i debug-panelet gjør det samme).
+
+## Game over: sjefen Thomas (endringsprompt 9 og 10)
+
+Når vakta er tapt, kommer sjefen Thomas og gir deg sparken. Vakta er tapt når energien går tom eller nedtellingen
+på en boss går ut. Hoppet har tempoet fra en klassisk jumpscare. Ingen figurer, lyder eller grafikk er hentet fra
+andre spill. Det er ment å være morsomt, ikke skummelt.
+
+**Hoppet (endringsprompt 10)** er 13 bilder à 60 ms, ca. 16 bilder i sekundet. Det litt hakkete tempoet er med vilje.
+
+| Bilde | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bilde-fil | sur | sur | sur | sur | sur | roper | roper | roper | roper | roper | roper | roper | roper |
+| Høyde (av skjermhøyden) | 26 % | 32 % | 40 % | 48 % | 58 % | 67 % | 80 % | 90 % | 102 % | 118 % | 138 % | 160 % | 189 % |
+| Midtpunkt (ovenfra) | 30 % | 31 % | 32 % | 33 % | 34 % | 35 % | 36 % | 37 % | 38 % | 39 % | 40 % | 41 % | 42 % |
+| Rotasjon | −18° | −11° | −6° | −2° | 0° | 0° | 0° | 0° | 0° | 0° | 0° | 0° | 0° |
+
+| Tid (ca.) | Hva skjer |
+| --- | --- |
+| 0 s | Bildet kuttes med en gang til helt svart. Spillet og HUD-en vises ikke |
+| 0,1–0,3 s | Første bilde. Ventetiden varierer litt fra gang til gang |
+| + 0,78 s | Hoppet med de 13 bildene. «Svisj» fra bilde 1 gjennom hoppet, «dunk» på bilde 13 |
+| + 0,12 s | Helt svart |
+| + 2,98 s | «DU HAR FÅTT SPARKEN» i stor, rød pikselskrift (ca. to tredeler av skjermbredden), ingenting annet |
+| ca. 4 s | Slutt-skjermen med statistikken (ca. 3,1 s etter siste bilde) |
+
+Detaljer:
+- **Bildene:** Thomas er alltid sentrert vannrett. Han starter skjevt og retter seg opp, og på de siste bildene går
+  han langt utenfor kantene. Rotasjonen er med klokka på skjermen (venstre side høyest), som i
+  `forhandsvisning_jumpscare.gif`.
+- **Skarp skalering:** begge bildene tegnes med nærmeste nabo, også når de roteres.
+- **Risting:** på bilde 10–13 flyttes bildet litt i tilfeldig retning for hvert bilde. Med reduserte blinkeffekter
+  er ristingen svak (25 %), og med «Skjermristing» av er den borte. Det er ingen blink.
+- **Resultatet er låst** før jumpscaren starter. Runden er ferdig og står stille, så score, tid og statistikk kan
+  ikke endres. Det sjekkes også når slutt-skjermen åpnes.
+- **Hoppe over:** en tast, et klikk eller et trykk etter 0,5 sekunder går til den svarte skjermen, ikke rett til
+  statistikken. Teksten må stå i minst 2 sekunder før du kan trykke deg videre.
+- **Ikke** når du avslutter selv fra pausemenyen, og ikke i stresstesten eller bot-testen.
+- **Innstillingen «Jumpscare når du får sparken»** er på som standard. Slår du den av, går spillet rett til den
+  svarte skjermen med teksten, som fortsatt står i ca. 3 sekunder.
+- **Lyd:** «svisj» og «dunk» lages i koden, uten lydfiler. De følger volum og demping og har et fast tak på
+  lydstyrken (`jumpscare.soundCap`). Lyden er av som standard, og jumpscaren virker like godt uten.
+- **Bildene** er oppdragsgivers egne og ligger i `assets/thomas/`:
+  - `jumpscare_thomas_sur.png` og `jumpscare_thomas_roper.png` (128 × 72, armene ut) brukes i hoppet;
+  - `figur_thomas.png` og `portrett_thomas.png` vises i forhåndsvisningen.
+
+  Alle lastes ved oppstart, så det blir ikke noe hakk. Bildet fra endringsprompt 9 (`jumpscare_thomas.png`) er
+  fjernet. `forhandsvisning_jumpscare.gif` er bare fasit og ligger ikke i prosjektet.
+- **Test:** <http://localhost:3000/?debug=jumpscare> spiller hoppet med en gang. Thomas vises også i
+  `?debug=karakterer`.
+- **Tallene:** alle tider, størrelser og tabellen over står i `CONFIG.jumpscare`.
 
 ## Slik justerer du balansen
 

@@ -162,8 +162,6 @@ export const CONFIG = {
     frustrationScale: 0.7,
     /** The big clock turns yellow at 30 seconds left, and red (blinking and ticking) at 10. */
     warnYellow: 30, warnRed: 10,
-    /** Seconds the game stays frozen with «DU HAR FÅTT SPARKEN!» before the end screen. */
-    firedPause: 2.8,
     /** Warning time before an attack (seconds). */
     tell: 0.65,
     /** A banner this many seconds before each boss arrives («… kommer om 10 sekunder»). */
@@ -182,7 +180,10 @@ export const CONFIG = {
       intro: 'Nørdic-konsulenten har ankommet!', line: 'Saken er registrert. Forventet svartid: 3–5 virkedager.',
       happyText: 'Sak lukket!',
       frustration: 1300, speed: 28, radius: 20, damage: 8, points: 2500, deadline: 120,
-      /** «Du er nummer 47 i køen»: hold music in a ring. The notes only slow the player down. */
+      /**
+       * «Du er nummer 47 i køen»: a ring of small Wi-Fi symbols (Endringsprompt 9, were music notes; «notes» is still
+       * the count). They spread slowly and only slow the player down.
+       */
       queue: { cooldown: 10, notes: 10, speed: 40, lifetime: 5.5, slow: 0.4, slowTime: 2 },
       /** «Saken er sendt videre»: a ticket that splits into three smaller ones in a fan. */
       forward: { cooldown: 5.5, speed: 95, splitAfter: 0.9, count: 3, spread: 0.45, damage: 6 },
@@ -296,6 +297,53 @@ export const CONFIG = {
    * With reduced flashing the portrait swaps with no slide and no white flash.
    */
   skinSelect: { slideMs: 160, slideFrom: 0.35, flashMs: 90, nameMs: 900, walkFrameMs: 140, swipePx: 40 },
+
+  /**
+   * GAME-OVER JUMPSCARE (Endringsprompt 9, new jump in Endringsprompt 10): when a shift is lost (energy gone or a boss's
+   * countdown ran out), the screen cuts straight to black and the boss Thomas throws himself at the player in 13 quick,
+   * slightly choppy frames (the tempo of a classic jumpscare, nothing else borrowed), starting to shout halfway. Then
+   * «DU HAR FÅTT SPARKEN» on black before the end screen. Funny, not scary. It plays after the round is over and can
+   * never change it. All times are seconds.
+   */
+  jumpscare: {
+    /**
+     * The client's pixel art, used exactly as it is, always nearest-neighbour. cross = arms out, cross mouth (frames
+     * 1–5), shout = the same pose shouting (frames 6–13), both 128 × 72. portrait/figure only for the preview.
+     */
+    images: {
+      cross: 'assets/thomas/jumpscare_thomas_sur.png', shout: 'assets/thomas/jumpscare_thomas_roper.png',
+      portrait: 'assets/thomas/portrett_thomas.png', figure: 'assets/thomas/figur_thomas.png',
+    },
+    /** Black screen from the first moment; the first frame comes after a random wait between these (plain randomness, never «Dagens vakt»). */
+    waitMin: 0.1, waitMax: 0.3,
+    /** Each frame stays this long (60 ms ≈ 16 frames a second – the choppy tempo is part of the style). */
+    frameTime: 0.06,
+    /**
+     * The 13 frames: img = which image, h = its height as a fraction of the screen height, y = where its centre is
+     * (fraction of the screen height from the top; always centred sideways), rot = rotation in degrees as in the
+     * prompt's table (negative = tilted clockwise on screen, so his left side is higher, as in the reference GIF).
+     */
+    frames: [
+      { img: 'cross', h: 0.26, y: 0.30, rot: -18 }, { img: 'cross', h: 0.32, y: 0.31, rot: -11 }, { img: 'cross', h: 0.40, y: 0.32, rot: -6 },
+      { img: 'cross', h: 0.48, y: 0.33, rot: -2 }, { img: 'cross', h: 0.58, y: 0.34, rot: 0 },
+      { img: 'shout', h: 0.67, y: 0.35, rot: 0 }, { img: 'shout', h: 0.80, y: 0.36, rot: 0 }, { img: 'shout', h: 0.90, y: 0.37, rot: 0 },
+      { img: 'shout', h: 1.02, y: 0.38, rot: 0 }, { img: 'shout', h: 1.18, y: 0.39, rot: 0 }, { img: 'shout', h: 1.38, y: 0.40, rot: 0 },
+      { img: 'shout', h: 1.60, y: 0.41, rot: 0 }, { img: 'shout', h: 1.89, y: 0.42, rot: 0 },
+    ],
+    /**
+     * Shake from frame no. «shakeFrom» (1-based) to the last: each frame is moved up to «shake» × the screen height in
+     * a random direction. With reduced flashing × «shakeReduced»; with «Skjermristing» off, none.
+     */
+    shakeFrom: 10, shake: 0.012, shakeReduced: 0.25,
+    /** Black after the last frame before the text appears. */
+    blackGap: 0.12,
+    /** «DU HAR FÅTT SPARKEN»: colour, width (fraction of the screen width), how long it stays, and the least before it can be clicked away. */
+    text: 'DU HAR FÅTT SPARKEN', textColor: '#e01b24', textWidth: 0.66, textTime: 2.98, textMin: 2,
+    /** The jump can be skipped (key, click or tap) after this – it then goes to the text, never straight to the statistics. */
+    skipAfter: 0.5,
+    /** The hard cap on the loudness of the jumpscare's two sounds (sample peak, before the volume settings). */
+    soundCap: 0.35,
+  },
 
   /** The «Haster!» ("Urgent!") sender: keeps its distance and sends emails («Haster!!!») at the player. */
   sender: {
@@ -489,7 +537,7 @@ export const CONFIG = {
       },
       /** «Spille pingpong»: + help on all weapons (0.08 = 8 %). */
       pingpongTable: {
-        name: 'Spille pingpong', banner: 'Noen vil spille pingpong!', reward: 'Pingpong! +8 % hjelp på alle våpen',
+        name: 'Spille pingpong', banner: 'Noen vil spille pingpong!', reward: 'Pingpong! +8 % hjelp på alle hjelpemidler',
         help: 0.08,
       },
       /** «Møterommet»: + movement speed (0.07 = 7 %). */
@@ -635,12 +683,12 @@ export const CONFIG = {
       slow: { name: 'Venter på IT', text: 'Advokater som treffes går 20 % saktere i 2 sekunder.', max: 3, value: 0.2, time: 2, maxSlow: 0.6 },
       linger: { name: 'Saken ligger i køen', text: '30 % av hjelpen gis én gang til etter et sekund.', max: 3, fraction: 0.3, delay: 1 },
       knockback: { name: 'Avvist', text: 'Treff skyver advokaten 5 piksler bakover.', max: 3, px: 5 },
-      crit: { name: 'Ekstra kaffe', text: '+8 % kritisk sjanse for dette våpenet.', max: 5, value: 0.08 },
+      crit: { name: 'Ekstra kaffe', text: '+8 % kritisk sjanse for dette hjelpemiddelet.', max: 5, value: 0.08 },
       /** Version 6.1: mark = hit lawyers take more help from everything for a while, escalation = more help to
        *  partners and bosses, pull = hits drag the lawyer toward the player (groups them for area weapons). */
       mark: { name: 'Purring', text: 'Advokater som treffes tar 10 % mer hjelp fra alt i 3 sekunder.', max: 3, value: 0.1, time: 3 },
       escalation: { name: 'Eskalering', text: '+15 % hjelp mot partnere og bosser.', max: 3, value: 0.15 },
-      pull: { name: 'Innkalling', text: 'Treff drar advokaten 3 piksler mot deg (bare våpen med rekkevidde).', max: 3, px: 3 },
+      pull: { name: 'Innkalling', text: 'Treff drar advokaten 3 piksler mot deg (bare hjelpemidler med rekkevidde).', max: 3, px: 3 },
     },
     /**
      * Card weights at level-up: increments to a weapon you have (shared by its growth rules, weighted: help counts
@@ -956,7 +1004,7 @@ export const CONFIG = {
       effects: ['slow', 'crit', 'linger', 'mark', 'escalation'],
       /** What it takes: the angel (increments or combined), the bodyguard's increments, and Shopkeeperen (any level). */
       requires: { angel: 'angel', bodyguard: 'bodyguard', passive: 'certification' },
-      cardText: 'Skytsengelen og Livvakten slås sammen til ett våpen i grønn kode. Kode-regn og bullet time hvert 12. sekund. Frigjør én våpenplass.',
+      cardText: 'Skytsengelen og Livvakten slås sammen til ett hjelpemiddel i grønn kode. Kode-regn og bullet time hvert 12. sekund. Frigjør én plass for hjelpemidler.',
     },
   },
 
@@ -965,7 +1013,7 @@ export const CONFIG = {
 
   /** The passives added in version 3. */
   newPassives: {
-    dualMonitor: { name: 'Dobbel skjerm', value: 0.05, text: '+5 % sjanse for at et våpen aktiveres to ganger på rad.' },
+    dualMonitor: { name: 'Dobbel skjerm', value: 0.05, text: '+5 % sjanse for at et hjelpemiddel aktiveres to ganger på rad.' },
     shortcuts: { name: 'Hurtigtaster', value: 0.12, text: '+12 % fart på prosjektiler, bumeranger og kjeder.' },
     ergonomicChair: { name: 'Ergonomisk stol', value: 0.06, text: '−6 % skade fra treff.' },
     /** «Shopkeeperen» (Endringsprompt 4, was «Sertifisering»): same effect; also stands next to the player as a small figure. */
@@ -980,7 +1028,7 @@ export const CONFIG = {
   statPassives: {
     coffeeMachine: { name: 'Kaffemaskin', value: 0.05, text: '+5 % kritisk sjanse (kritiske treff gir ekstra hjelp).' },
     mechKeyboard: { name: 'Mekanisk tastatur', value: 0.25, text: '+25 % hjelp fra kritiske treff.' },
-    overtime: { name: 'Overtid', value: 0.15, speedCost: 0.04, text: '+15 % hjelp på alle våpen, men −4 % bevegelseshastighet.' },
+    overtime: { name: 'Overtid', value: 0.15, speedCost: 0.04, text: '+15 % hjelp på alle hjelpemidler, men −4 % bevegelseshastighet.' },
     standingDesk: { name: 'Hev-senk-pult', value: 0.35, text: '+0,35 energi per sekund i regenerering.' },
     firewall: { name: 'Brannmur', value: 0.06, max: 0.3, text: '+6 % sjanse for å unngå et treff helt.' },
     /** «Hesteskoen» (luck, version 6): rarer cards are more likely, and a chance of a fourth card. */
@@ -1007,9 +1055,9 @@ export const CONFIG = {
    * Commit to a class and the passive pays for all the weapons in it.
    */
   tagPassives: {
-    throwingCourse: { name: 'Kastekurs', tag: 'projectile', value: 0.15, text: '+15 % hjelp fra prosjektilvåpen: Toner-kast, Ctrl+Z, Teams-varsel og Ping-pong.' },
-    networkCert: { name: 'Nettverkssertifisering', tag: 'chain', value: 0.15, text: '+15 % hjelp fra kjedevåpen: Passord-reset og Fjernstyring.' },
-    openPlan: { name: 'Åpent landskap', tag: 'area', value: 0.15, text: '+15 % hjelp fra områdevåpen: Skru av og på, Trådløse mus, HDMI-kabelen og Oppdateringsstrålen.' },
+    throwingCourse: { name: 'Kastekurs', tag: 'projectile', value: 0.15, text: '+15 % hjelp fra prosjektil-hjelpemidler: Toner-kast, Ctrl+Z, Teams-varsel og Ping-pong.' },
+    networkCert: { name: 'Nettverkssertifisering', tag: 'chain', value: 0.15, text: '+15 % hjelp fra kjede-hjelpemidler: Passord-reset og Fjernstyring.' },
+    openPlan: { name: 'Åpent landskap', tag: 'area', value: 0.15, text: '+15 % hjelp fra område-hjelpemidler: Skru av og på, Trådløse mus, HDMI-kabelen og Oppdateringsstrålen.' },
     summerIntern: { name: 'Sommervikar', tag: 'helper', value: 0.15, text: '+15 % hjelp fra hjelperne: Skytsengelen, Livvakten og Støydempende headset.' },
   },
 
@@ -1021,19 +1069,19 @@ export const CONFIG = {
    * levelText (optional) gives a separate card text per level.
    */
   passives: {
-    ram: { name: 'Ekstra RAM', value: 0.10, text: '+10 % større område på alle våpen.' },
+    ram: { name: 'Ekstra RAM', value: 0.10, text: '+10 % større område på alle hjelpemidler.' },
     paperTray: {
-      name: 'Papirskuff', value: 0.05, text: '+5 % hjelp på alle våpen.',
+      name: 'Papirskuff', value: 0.05, text: '+5 % hjelp på alle hjelpemidler.',
       /** The levels that give +1 projectile (Toner-kast and Passord-reset). The others give +value help. */
       projectileLevels: [2, 4],
-      levelText: ['+5 % hjelp på alle våpen.', '+1 prosjektil (Toner-kast og Passord-reset).', '+5 % hjelp på alle våpen.', '+1 prosjektil (Toner-kast og Passord-reset).', '+5 % hjelp på alle våpen.'],
+      levelText: ['+5 % hjelp på alle hjelpemidler.', '+1 prosjektil (Toner-kast og Passord-reset).', '+5 % hjelp på alle hjelpemidler.', '+1 prosjektil (Toner-kast og Passord-reset).', '+5 % hjelp på alle hjelpemidler.'],
     },
-    batteries: { name: 'Nye batterier', value: 0.10, text: '+10 % varighet og hastighet på våpen.' },
-    ssd: { name: 'Raskere SSD', value: 0.08, text: '−8 % tid mellom hver aktivering av våpen.' },
+    batteries: { name: 'Nye batterier', value: 0.10, text: '+10 % varighet og hastighet på hjelpemidler.' },
+    ssd: { name: 'Raskere SSD', value: 0.08, text: '−8 % tid mellom hver aktivering av hjelpemidler.' },
     sneakers: { name: 'Joggesko', value: 0.08, text: '+8 % bevegelseshastighet.' },
     biggerCan: { name: 'Større boks', value: 20, text: '+20 maks energi og fyller opp 20 energi.' },
     extensionCord: { name: 'Lang skjøteledning', value: 0.25, text: '+25 % større radius for å plukke opp ticket-lapper.' },
-    admin: { name: 'Admin-rettigheter', value: 0.10, text: '+10 % hjelp på alle våpen.' },
+    admin: { name: 'Admin-rettigheter', value: 0.10, text: '+10 % hjelp på alle hjelpemidler.' },
   },
 
   /** Speech bubbles (max 3 at a time). */

@@ -160,9 +160,9 @@ export function drawStatSheet(s, holderId = 'levelStats') {
   const p = s.player, m = p.mod;
   const rows = [
     ['Hjelp (skade)', pct(m.help - 1)],
-    ['Prosjektilvåpen', pct(m.tag.projectile - 1)],
-    ['Kjedevåpen', pct(m.tag.chain - 1)],
-    ['Områdevåpen', pct(m.tag.area - 1)],
+    ['Prosjektil-hjelpemidler', pct(m.tag.projectile - 1)],
+    ['Kjede-hjelpemidler', pct(m.tag.chain - 1)],
+    ['Område-hjelpemidler', pct(m.tag.area - 1)],
     ['Hjelpere', pct(m.tag.helper - 1)],
     ['Kritisk sjanse', `${Math.round(m.crit * 100)} %`],
     ['Kritisk hjelp', `× ${dec(m.critMult)}`],
@@ -253,7 +253,7 @@ export function drawBuild(s) {
     chip.append(iconElement(pa.id), make('span', '', `${CONFIG.passives[pa.id].name} ${pa.level}/${G.passiveLevel}`));
     build.append(chip);
   }
-  build.append(make('span', 'muted small', `${p.weapons.length}/${G.weapons} våpen · ${p.passives.length}/${G.passives} passive`));
+  build.append(make('span', 'muted small', `${p.weapons.length}/${G.weapons} hjelpemidler · ${p.passives.length}/${G.passives} passive`));
   return build;
 }
 
@@ -400,7 +400,7 @@ export function drawStats(s) {
   if (st.elitesHelped > 0) line(`${st.elitesHelped} ${st.elitesHelped === 1 ? 'partner' : 'partnere'} fikk omsider IT-hjelp`);
   if (st.packages > 0) line(`Du åpnet ${st.packages} ${st.packages === 1 ? 'pakke' : 'pakker'} fra leverandøren`);
   if (st.revives > 0) line(`Sikkerhetskopien reddet deg ${st.revives} ${st.revives === 1 ? 'gang' : 'ganger'}`);
-  line(`${st.upgrades} oppgraderinger på våpnene${st.rerolls + st.banishes > 0 ? ` (${st.rerolls} nye utvalg, ${st.banishes} kort fjernet)` : ''}`);
+  line(`${st.upgrades} oppgraderinger på hjelpemidlene${st.rerolls + st.banishes > 0 ? ` (${st.rerolls} nye utvalg, ${st.banishes} kort fjernet)` : ''}`);
   if (st.events > 0) line(`${st.events} ${st.events === 1 ? 'hendelse' : 'hendelser'} på kontoret`);
   if (st.drinks > 0) line(`Du fant ${st.drinks} ${st.drinks === 1 ? 'energidrikk' : 'energidrikker'} på kartet`);
   if (st.cookies > 0) line(`Du spiste ${st.cookies} ${st.cookies === 1 ? 'helsekjeks' : 'helsekjeks'} fra glade advokater`);
@@ -416,12 +416,12 @@ export function drawStats(s) {
   }
   if (best) {
     const w = s.player.weapons.find((x) => x.id === best);
-    line(`Mest effektive våpen: ${w ? weaponName(w) : CONFIG.weapons[best].name} (${formatNumber(bestHelp)} hjelp gitt)`);
+    line(`Mest effektive hjelpemiddel: ${w ? weaponName(w) : CONFIG.weapons[best].name} (${formatNumber(bestHelp)} hjelp gitt)`);
   }
   if (st.combinations.length > 0) {
     line(`Kombinasjoner låst opp: ${st.combinations.map((id) => combinationName(id)).join(', ')}`);
   } else {
-    line(`Ingen kombinasjoner denne vakta – et våpen på nivå ${CONFIG.limits.weaponLevel} + riktig passiv gir én`);
+    line(`Ingen kombinasjoner denne vakta – et hjelpemiddel på nivå ${CONFIG.limits.weaponLevel} + riktig passiv gir én`);
   }
   if (st.captures > 0) line(`Du klarte ${st.captures} av ${st.captureEvents} ${st.captureEvents === 1 ? 'hendelse' : 'hendelser'} med punkt på kartet`);
   else if (st.captureEvents > 0) line(`Du klarte ingen av ${st.captureEvents} ${st.captureEvents === 1 ? 'hendelse' : 'hendelser'} med punkt på kartet`);
@@ -670,8 +670,9 @@ function startWalk() {
  * Shows the four playable characters large, for approval: portrait, walk cycle (animated), happy frame,
  * and name, title, starting weapon and bonus from config.js.
  * @param {import('./figures.js').Figures} fig
+ * @param {{cross: HTMLImageElement, shout: HTMLImageElement, portrait: HTMLImageElement, figure: HTMLImageElement} | null} [thomas] Endringsprompt 9–10
  */
-export function showCharacterPreview(fig) {
+export function showCharacterPreview(fig, thomas = null) {
   const make2 = (tag, style, text) => {
     const e = document.createElement(tag);
     if (style) e.style.cssText = style;
@@ -686,7 +687,7 @@ export function showCharacterPreview(fig) {
   CONFIG.characters.forEach((k, i) => {
     const cardEl = make2('div', 'background:#f4f1ea;color:#1d1626;padding:16px;box-shadow:0 0 0 4px #1d1626;margin-bottom:20px');
     cardEl.append(make2('h2', 'margin:0 0 2px', `${i + 1}. ${k.name}`));
-    cardEl.append(make2('p', 'margin:0 0 12px;color:#5d6b7a', `${k.title} · Startvåpen: ${CONFIG.weapons[k.startWeapon].name} · Bonus: ${k.bonusText}`));
+    cardEl.append(make2('p', 'margin:0 0 12px;color:#5d6b7a', `${k.title} · Start-hjelpemiddel: ${CONFIG.weapons[k.startWeapon].name} · Bonus: ${k.bonusText}`));
     const grid = make2('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px');
     k.skins.forEach((sk, s) => {
       const box = make2('div', 'text-align:center');
@@ -799,6 +800,33 @@ export function showCharacterPreview(fig) {
   fridaCard.append(fridaFrames);
   root.append(fridaCard);
 
+  // Thomas, the boss in the game-over jumpscare (Endringsprompt 9): the client's three images, pixel for pixel
+  if (thomas) {
+    root.append(make2('h1', 'margin:32px 0 4px;font-size:2em', 'Sjefen Thomas (jumpscare ved game over)'));
+    root.append(make2('p', 'margin:0 0 20px;color:#c8d6e5', 'Oppdragsgivers egne bilder (assets/thomas/), brukt piksel for piksel med skarp skalering. Hoppet bruker de to bildene med armene ut (sur, så roper). Test det med ?debug=jumpscare.'));
+    const card = make2('div', 'background:#f4f1ea;color:#1d1626;padding:16px;box-shadow:0 0 0 4px #1d1626;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end');
+    const shown = [
+      { img: thomas.figure, caption: 'Hel figur (32 × 32)', css: 128 },
+      { img: thomas.portrait, caption: 'Portrett, blid (64 × 64)', css: 192 },
+      { img: thomas.cross, caption: 'Hoppet, bilde 1–5: sur (128 × 72)', css: 256 },
+      { img: thomas.shout, caption: 'Hoppet, bilde 6–13: roper (128 × 72)', css: 256 },
+    ];
+    for (const { img, caption, css } of shown) {
+      const box = make2('div', 'text-align:center');
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.style.background = '#a9b8c8';
+      crisp(c, css);
+      const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0);
+      box.append(c, make2('p', 'margin:4px 0 0;font-size:0.8em;color:#5d6b7a', caption));
+      card.append(box);
+    }
+    root.append(card);
+  }
+
   const close = make2('button', 'margin-top:20px', 'Lukk forhåndsvisningen');
   close.addEventListener('click', () => root.remove());
   root.append(close);
@@ -834,6 +862,7 @@ export function bindSettings(settings, help) {
   const blink = /** @type {HTMLInputElement} */ (el('i-blink'));
   const hitNumbers = /** @type {HTMLInputElement} */ (el('i-hitNumbers'));
   const bars = /** @type {HTMLInputElement} */ (el('i-bars'));
+  const jumpscare = /** @type {HTMLInputElement} */ (el('i-jumpscare'));
 
   const show = () => {
     const v = settings.v;
@@ -847,6 +876,7 @@ export function bindSettings(settings, help) {
     blink.checked = v.fewerFlashes;
     hitNumbers.checked = v.hitNumbers;
     bars.checked = v.bars;
+    jumpscare.checked = v.jumpscare;
     for (const group of document.querySelectorAll('.options')) {
       const name = /** @type {HTMLElement} */ (group).dataset.name ?? '';
       for (const inp of group.querySelectorAll('input')) /** @type {HTMLInputElement} */ (inp).checked = /** @type {HTMLInputElement} */ (inp).value === String(v[name]);
@@ -871,6 +901,7 @@ export function bindSettings(settings, help) {
   blink.addEventListener('change', () => settings.set('fewerFlashes', blink.checked));
   hitNumbers.addEventListener('change', () => settings.set('hitNumbers', hitNumbers.checked));
   bars.addEventListener('change', () => settings.set('bars', bars.checked));
+  jumpscare.addEventListener('change', () => settings.set('jumpscare', jumpscare.checked));
   for (const group of document.querySelectorAll('.options')) {
     const name = /** @type {HTMLElement} */ (group).dataset.name ?? '';
     group.addEventListener('change', (e) => settings.set(name, /** @type {HTMLInputElement} */ (e.target).value));

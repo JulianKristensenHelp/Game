@@ -16,6 +16,7 @@ const KEY = 'hds_innstillinger';
  * @property {boolean} fewerFlashes reduced flash effects
  * @property {boolean} hitNumbers show the hit numbers over the lawyers
  * @property {boolean} bars show the frustration bars over the lawyers
+ * @property {boolean} jumpscare Endringsprompt 9: Thomas jumps at the screen when the shift is lost (default on)
  */
 
 /** Keys and values saved by older versions, before the code was translated to English. */
@@ -51,6 +52,7 @@ export function defaults() {
     fewerFlashes: reduceMotion(),
     hitNumbers: true,
     bars: true,
+    jumpscare: true,
   };
 }
 

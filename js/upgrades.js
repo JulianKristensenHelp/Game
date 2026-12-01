@@ -29,7 +29,7 @@ const WEIGHT = U.weight;
  * @property {string} id weapon or passive id (the icon is fetched from icons.js)
  * @property {string} icon icon id (for combinations: 'evo:' + weapon id)
  * @property {string} name
- * @property {string} levelText e.g. "Nytt våpen (2 av 4 plasser brukt)" or "Oppgradering 7"
+ * @property {string} levelText e.g. "Nytt hjelpemiddel (2 av 4 plasser brukt)" or "Oppgradering 7"
  * @property {string} text one short sentence about what the card does
  * @property {number} tier 0 = common, 1 = uncommon, 2 = rare, 3 = legendary (sets the card's colour)
  * @property {boolean} highlighted combination card
@@ -452,7 +452,7 @@ function makeCard(s, c, tier) {
   const sp = s.player;
   const tierName = U.tiers[tier].name;
   if (c.kind === 'weapon') {
-    return { kind: 'weapon', id: c.id, icon: c.id, name: V[c.id].name, levelText: `${tierName} · Nytt våpen (${sp.weapons.length} av ${G.weapons} plasser brukt)`, text: V[c.id].description, tier, highlighted: false, key: c.key, weight: c.weight };
+    return { kind: 'weapon', id: c.id, icon: c.id, name: V[c.id].name, levelText: `${tierName} · Nytt hjelpemiddel (${sp.weapons.length} av ${G.weapons} plasser brukt)`, text: V[c.id].description, tier, highlighted: false, key: c.key, weight: c.weight };
   }
   if (c.kind === 'passive') {
     const p = findPassive(s, c.id);

@@ -14,6 +14,7 @@ import { spawnEnemy, spawnRate, frustrationFactor } from './enemies.js';
 import { icon, iconElement } from './icons.js';
 import { xpNeeded } from './score.js';
 import { MatrixIntro } from './matrixfx.js';
+import { Jumpscare } from './jumpscare.js';
 import { capViolations } from './upgrades.js';
 import { playBotRound, botReport, testSeed } from './bot.js';
 import * as ui from './ui.js';
@@ -42,6 +43,11 @@ const input = new Input(window);
 /** The Matrix's introduction (shown over the game while it is paused). */
 const matrixCanvas = /** @type {HTMLCanvasElement} */ (el('matrixFx'));
 const matrixIntro = new MatrixIntro(matrixCanvas, renderer.spr, renderer.font);
+/** Endringsprompt 9: the game-over jumpscare (Thomas), on its own canvas over the whole window. */
+const jumpscareCanvas = /** @type {HTMLCanvasElement} */ (el('jumpscare'));
+const jumpscare = new Jumpscare(jumpscareCanvas, renderer.font, sound);
+/** Set when a debug tool (the stress test) ended the round: then there is no jumpscare. */
+let toolEnded = false;
 /** Set when The Matrix card was chosen: the animation plays before the game continues. */
 let pendingMatrix = false;
 /** The «Kode-regn» banner is only shown the first time in a shift. */
@@ -49,7 +55,7 @@ let rainShown = false;
 
 /** @type {Game | null} */
 let game = null;
-/** 'start' | 'game' | 'pause' | 'levelUp' | 'package' | 'settings' | 'ending' | 'gameOver' */
+/** 'start' | 'game' | 'pause' | 'levelUp' | 'package' | 'settings' | 'ending' | 'jumpscare' | 'gameOver' */
 let mode = 'start';
 /** Level-up: «B» was pressed, so the next number banishes a card instead of choosing it. */
 let banishMode = false;
@@ -242,6 +248,8 @@ function startShift() {
   rainShown = false;
   pendingMatrix = false;
   matrixCanvas.hidden = true;
+  hudCanvas.style.visibility = '';
+  toolEnded = false;
   acc = 0;
   sent = false;
   stress = null;
@@ -387,9 +395,31 @@ function backToGame() {
   ui.showScreen('');
 }
 
+/**
+ * Endringsprompt 9: the shift was lost (energy gone, or a boss's countdown ran out). The round is already over and
+ * frozen (status 'done': no more ticks, so score, time and statistics are locked as they are now), and the result is
+ * checked against this snapshot when the end screen opens. The HUD goes away, Thomas jumps at the screen (or, with the
+ * «Jumpscare» setting off, straight to the black screen), and only then comes the end screen.
+ */
+function startJumpscare() {
+  if (!game) return;
+  mode = 'jumpscare';
+  lockedResult = { score: game.score, time: game.time, helped: game.helped };
+  hudCanvas.style.visibility = 'hidden';
+  el('hudButtons').hidden = true;
+  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake }, showEnd);
+}
+/** The result as it was when the round ended (debug check that nothing changed it during the jumpscare). */
+let lockedResult = /** @type {{score: number, time: number, helped: number} | null} */ (null);
+
 /** The shift is over: show the end screen with stats and leaderboard. */
 function showEnd() {
   if (!game) return;
+  if (lockedResult && (lockedResult.score !== game.score || lockedResult.time !== game.time || lockedResult.helped !== game.helped)) {
+    console.error('[jumpscare] resultatet endret seg etter at runden var over', lockedResult, game.score, game.time);
+  }
+  lockedResult = null;
+  hudCanvas.style.visibility = '';
   mode = 'gameOver';
   input.active = false;
   el('hudButtons').hidden = true;
@@ -491,10 +521,9 @@ function handleEvents() {
       case 'tell': sound.play('tell'); break;
       case 'jam': sound.play('jam'); hud.showBanner('Papirstopp! Nå tar den dobbelt så mye hjelp', 'gold', 2200); break;
       case 'johanPhase2': hud.showBanner(CONFIG.bosses.johan.phaseText, 'boss', 2600); break;
-      case 'fired':
-        sound.play('fired');
-        hud.showFired('DU HAR FÅTT SPARKEN!');
-        break;
+      // Endringsprompt 9: losing (fired or out of energy) now ends with the jumpscare and «DU HAR FÅTT SPARKEN» (see
+      // startJumpscare); the old frozen «DU HAR FÅTT SPARKEN!» text is gone. The old sounds only play with it turned off.
+      case 'fired': if (!settings.v.jumpscare) sound.play('fired'); break;
       case 'urgentSpawned': hud.showBanner('Hastesak! Ta igjen den gylne advokaten', 'gold'); break;
       case 'urgentHappy': sound.play('bonus'); break;
       case 'ring': hud.showBanner('De omringer deg – finn åpningen!'); break;
@@ -521,7 +550,7 @@ function handleEvents() {
       // Endringsprompt 5
       case 'cloudSpawned': if (game.stat.cloudSyncs === 0) hud.showBanner(CONFIG.cloudSync.spawnText, 'gold', 3500); break;
       case 'cloudSync': sound.play('cloudSync'); hud.showBanner(CONFIG.cloudSync.pickText, 'gold', 2200); break;
-      case 'done': sound.play('done'); break;
+      case 'done': if (!settings.v.jumpscare && !game.fired) sound.play('done'); break;
       default:
         if (name.startsWith('boss:')) {
           // Each boss gets its own introduction (Johan a bigger one, with the portrait and a darker screen)
@@ -608,10 +637,12 @@ function onFrame(ms) {
       if (stress) game.closePackage();
       else openPackage();
     } else if (game.status === 'done') {
-      // Fired: the game freezes for a moment with «DU HAR FÅTT SPARKEN!» before the end screen
-      mode = 'ending';
       input.active = false;
-      setTimeout(showEnd, game.fired ? CONFIG.bosses.firedPause * 1000 : 900);
+      if (toolEnded) {
+        // the stress test ended the round: no jumpscare, just the end screen as before
+        mode = 'ending';
+        setTimeout(showEnd, 900);
+      } else startJumpscare();
     }
     // The boss clock ticks audibly in the last seconds
     const boss = game.boss && game.boss.active ? game.boss : null;
@@ -627,6 +658,8 @@ function onFrame(ms) {
   } else if (mode === 'matrixIntro') {
     matrixIntro.draw(dt);
     if (matrixIntro.done) endMatrixIntro();
+  } else if (mode === 'jumpscare') {
+    jumpscare.update(dt);
   }
   const t1 = performance.now();
 
@@ -746,8 +779,18 @@ matrixCanvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   endMatrixIntro();
 });
+// The jumpscare: a click or tap skips the jump (after 0.5 s) or leaves the text (after 2 s)
+jumpscareCanvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  jumpscare.input();
+});
 
 window.addEventListener('keydown', (e) => {
+  if (mode === 'jumpscare') {
+    e.preventDefault();
+    if (!e.repeat) jumpscare.input();
+    return;
+  }
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
   if (mode === 'matrixIntro') {
     // any key skips The Matrix's animation
@@ -949,6 +992,7 @@ function stressTick(dt) {
     stressResults.push(res);
     /** @type {any} */ (window).stressResult = stress;
     s.status = 'done';
+    toolEnded = true;
     stress = null;
     if (inSeries) setTimeout(nextInSeries, 600);
   }
@@ -972,7 +1016,7 @@ function checkCaps(s) {
     console.error('[nivåtak] brutt: ' + b);
     hud.showBanner('Nivåtaket er brutt: ' + b, 'boss', 5000);
   }
-  return bad.length ? `NIVÅTAK BRUTT: ${bad.join(', ')}` : `nivåtak ok (våpen ${CONFIG.limits.weaponLevel}, passive ${CONFIG.limits.passiveLevel})`;
+  return bad.length ? `NIVÅTAK BRUTT: ${bad.join(', ')}` : `nivåtak ok (hjelpemidler ${CONFIG.limits.weaponLevel}, passive ${CONFIG.limits.passiveLevel})`;
 }
 
 /** The level pace over the last two minutes of shift time (Endringsprompt 5: aim for about 20–30 s at minute 8). */
@@ -1096,11 +1140,12 @@ if (DEBUG) {
     if (game.status === 'package' && mode === 'game') openPackage();
   });
   // Make the game available in the console for testing.
-  Object.defineProperty(window, 'hds', { get: () => ({ game, CONFIG, mode, renderer, hud, input, settings, perf, startStressTest }) });
+  Object.defineProperty(window, 'hds', { get: () => ({ game, CONFIG, mode, renderer, hud, input, settings, perf, startStressTest, jumpscare }) });
 }
 
 // The client's own pixel art for the four playable characters (assets/karakterer/) must be loaded before anything is drawn.
-await renderer.fig.loadCharacters();
+// … and Thomas for the game-over jumpscare (Endringsprompt 9), so it never stutters when it starts
+await Promise.all([renderer.fig.loadCharacters(), jumpscare.load()]);
 ui.setPortraitSource((i, skin) => renderer.fig.portrait(i, skin));
 ui.setFigureSource((i, skin) => renderer.fig.skinSheet(i, skin));
 // Endringsprompt 8: all 16 skin walk cycles are made now, before anything is shown (no stutter later)
@@ -1109,7 +1154,12 @@ fit();
 updateSoundButtons();
 toStart();
 const debugParam = new URLSearchParams(location.search).get('debug') ?? '';
-if (debugParam === 'karakterer') ui.showCharacterPreview(renderer.fig);
+if (debugParam === 'karakterer') ui.showCharacterPreview(renderer.fig, jumpscare.images);
+// ?debug=jumpscare: plays the game-over jumpscare right away (over the start screen), then back to the start
+if (debugParam === 'jumpscare') {
+  mode = 'jumpscare';
+  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake }, toStart);
+}
 // ?debug=boss1 … boss4: straight to that boss (after the figures are made)
 if (/^boss[1-4]$/.test(debugParam)) setTimeout(() => startBossTest(Number(debugParam.slice(4))), 300);
 

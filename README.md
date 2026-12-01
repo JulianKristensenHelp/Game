@@ -43,6 +43,16 @@ long as you can, collect tickets, and climb the shared daily leaderboard.
   not block it. The circle shrinks from 55 to 30 px as the progress fills. Progress drains twice as fast when you step
   out and resets after 4 seconds outside. Closing rings of lawyers come while you hold it, and from 5:00 there are
   also «Haster!» senders. Taking it gives a permanent bonus and a free level.
+- **Game over with the boss Thomas (v7.5, new jump in v7.6):** when the shift is lost (energy gone or a boss's
+  countdown ran out), the screen cuts to black and the boss Thomas throws himself at you with his arms out.
+  - The jump is 13 choppy frames of 60 ms. He starts tilted and starts shouting halfway.
+  - It is comic, with no horror effects, and the only sounds are a «svisj» and a «dunk».
+  - Then «DU HAR FÅTT SPARKEN» shows on black before the statistics.
+  - It can be skipped after 0.5 s and turned off in the settings.
+  - It never touches the result.
+  - `?debug=jumpscare` plays it right away.
+
+  In player-facing text the weapons are now called «hjelpemidler»; the code still says `weapons`.
 - **Slow, deliberate levelling (v7.3):** a steep experience curve, one level at a time (exactly one card per level),
   experience bonuses summed under a +50 % cap, and no combination before 7:00. A good player gets the first
   combination around 10 minutes, and you cannot get everything in one round.

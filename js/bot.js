@@ -289,14 +289,14 @@ export function botReport(rounds, title = 'Bot-test') {
     held[k] = (held[k] || 0) + r.held[k];
   }
   const rows = Object.keys(help).filter((k) => held[k] >= 30).map((k) => [k, help[k] / held[k], held[k]]).sort((a, b) => /** @type {number} */ (b[1]) - /** @type {number} */ (a[1]));
-  out.push('Hjelp per sekund i rundene (mens våpenet var i bruk): ' + rows.map(([k, v]) => `${name(k)} ${Math.round(/** @type {number} */ (v))}`).join(' · '));
+  out.push('Hjelp per sekund i rundene (mens hjelpemiddelet var i bruk): ' + rows.map(([k, v]) => `${name(k)} ${Math.round(/** @type {number} */ (v))}`).join(' · '));
   // How often each card was offered
   const offers = /** @type {Record<string, number>} */ ({});
   for (const r of rounds) for (const [k, v] of Object.entries(r.offers ?? {})) offers[k] = (offers[k] || 0) + v;
   const weaponsNever = Object.keys(CONFIG.weapons).filter((id) => !CONFIG.weapons[id].hidden && !offers['weapon:' + id]);
   const passivesNever = Object.keys(CONFIG.passives).filter((id) => !offers['passive:' + id]);
-  out.push(`Kort tilbudt: ${Object.values(offers).reduce((x, y) => x + y, 0)} i alt. Våpen aldri tilbudt: ${weaponsNever.join(', ') || 'ingen'}. Passive aldri tilbudt: ${passivesNever.join(', ') || 'ingen'}.`);
-  out.push('  nye våpen: ' + Object.keys(CONFIG.weapons).filter((id) => !CONFIG.weapons[id].hidden).map((id) => `${id} ${offers['weapon:' + id] || 0}`).join(' · '));
+  out.push(`Kort tilbudt: ${Object.values(offers).reduce((x, y) => x + y, 0)} i alt. Hjelpemidler aldri tilbudt: ${weaponsNever.join(', ') || 'ingen'}. Passive aldri tilbudt: ${passivesNever.join(', ') || 'ingen'}.`);
+  out.push('  nye hjelpemidler: ' + Object.keys(CONFIG.weapons).filter((id) => !CONFIG.weapons[id].hidden).map((id) => `${id} ${offers['weapon:' + id] || 0}`).join(' · '));
   out.push('  passive: ' + Object.keys(CONFIG.passives).map((id) => `${id} ${offers['passive:' + id] || 0}`).join(' · '));
   out.push('  kombinasjoner: ' + Object.keys(offers).filter((k) => k.startsWith('combination:') || k.startsWith('matrix')).map((k) => `${k.split(':')[1]} ${offers[k]}`).join(' · '));
   return out.join('\n');

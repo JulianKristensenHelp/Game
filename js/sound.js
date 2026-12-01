@@ -1,6 +1,7 @@
 // @ts-check
 // Simple sound effects made with the Web Audio API (no audio files). Sound is OFF by default.
 // Each sound is computed once into an audio buffer that is reused, and the number of identical sounds at once is limited.
+import { CONFIG } from './config.js';
 
 /** Each sound: tones [frequency, start, duration, waveform, volume, end frequency], and max concurrent. */
 const SOUNDS = {
@@ -41,6 +42,11 @@ const SOUNDS = {
   skin: { max: 2, tones: [[1600, 0, 0.03, 'square', 0.18, 1200]] },
   /** «Start vakt» from the character select: a clearer rising confirm. */
   confirm: { max: 1, tones: [[523, 0, 0.08, 'square', 0.3], [784, 0.07, 0.08, 'square', 0.3], [1047, 0.14, 0.2, 'triangle', 0.45]] },
+  // ----- Endringsprompt 9: the game-over jumpscare (comic, never a scream; peak capped by CONFIG.jumpscare.soundCap) -----
+  /** Thomas jumps: a rising «svisj» from frame 1 through the whole jump (Endringsprompt 10: 0.78 s, 13 × 60 ms). */
+  whoosh: { max: 1, cap: true, tones: [[220, 0, 0.78, 'saw', 0.16, 1500], [440, 0.02, 0.76, 'sine', 0.24, 2400]] },
+  /** His face hits the screen: a dull, low «dunk». */
+  thud: { max: 1, cap: true, tones: [[110, 0, 0.22, 'sine', 0.7, 45], [70, 0, 0.12, 'triangle', 0.4, 40]] },
 };
 
 /** Computes a sound as raw audio samples (done once per sound). */
@@ -66,6 +72,11 @@ function synthesize(ctx, def) {
       const env = Math.min(1, i / (rate * 0.004)) * Math.pow(1 - t, 2.2);
       data[i0 + i] += v * volume * env * 0.5;
     }
+  }
+  // A fixed cap on the loudness (Endringsprompt 9): the samples never go above it, whatever the tones add up to
+  if (def.cap) {
+    const c = CONFIG.jumpscare.soundCap;
+    for (let i = 0; i < data.length; i++) data[i] = Math.max(-c, Math.min(c, data[i]));
   }
   return buffer;
 }

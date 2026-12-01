@@ -257,14 +257,25 @@ function makeObjects() {
     r.rect(6, 7, 2, 1, C.RED);
   });
   // ----- New in version 4: the bosses' projectiles, Skytsengelen (the guardian angel) and the mini printers -----
-  const note = make(10, 12, 5, 6, (r) => {
-    // hold music: a light-blue eighth note
-    r.rect(5, 1, 2, 8, C.LIGHT_BLUE);
-    r.rect(7, 1, 2, 2, C.LIGHT_BLUE);
-    r.rect(8, 3, 1, 2, C.LIGHT_BLUE);
-    r.ellipse(3.5, 9, 3, 2.2, C.LIGHT_BLUE);
-    r.px(2, 8, C.WHITE);
-  });
+  // Endringsprompt 9: the Nørdic consultant's «Du er nummer 47 i køen» sends small Wi-Fi symbols (a dot with two
+  // arcs over it) instead of music notes – same projectile («note»), same behaviour. Violet with a light edge, so it
+  // differs from the player's teal/gold effects and from the other (red-tinted) enemy projectiles.
+  // (No dark outline: it would fill the gaps between the arcs; the violet stands out on every floor on its own.)
+  const note = make(13, 10, 6, 6, (r) => {
+    // two arcs (outer, inner) and the dot, one pixel apart so the symbol reads clearly even at 1:1
+    r.stamp([
+      '...#######...',
+      '.##.......##.',
+      '#...........#',
+      '....#####....',
+      '..##.....##..',
+      '.#.........#.',
+      '.............',
+      '.....###.....',
+      '.....###.....',
+    ].join(' '), 0, 0, { '#': C.PURPLE });
+    r.px(6, 7, C.WHITE);
+  }, false);
   const ticketShot = (w, h) => make(w + 2, h + 2, (w + 2) / 2, (h + 2) / 2, (r) => {
     r.rect(1, 1, w, h, C.YELLOW);
     r.rect(1, 1, w, 2, C.GOLD_L);

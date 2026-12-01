@@ -1,5 +1,162 @@
 # Endringslogg
 
+## Versjon 7.6 – 1. desember 2026 (endringsprompt 10)
+
+Bygget på versjon 7.5. Bare selve hoppet i jumpscaren er byttet. Alt annet fra endringsprompt 9 er uendret, også
+«hjelpemidler» og Nørdic-konsulenten. Ingenting av det den andre utvikleren har laget, er endret.
+
+### Det nye hoppet
+- **Svart fra første øyeblikk:** når runden er over, kuttes bildet med en gang til helt svart, og spillet og HUD-en
+  vises ikke under hoppet. Det erstatter nedtoningen fra versjon 7.5. Testet: øverste pikselrad er helt svart i det
+  jumpscaren starter.
+- **Bildene:** 13 bilder à 60 ms, tegnet bare når bildet skifter, så det beholder det hakkete tempoet også på
+  skjermer med 60 FPS eller mer.
+  - Bilde 1–5 bruker `jumpscare_thomas_sur.png` og bilde 6–13 `jumpscare_thomas_roper.png`.
+  - Høyde, midtpunkt og rotasjon følger tabellen i prompten nøyaktig (`CONFIG.jumpscare.frames`).
+  - Han er sentrert vannrett, og bildet beholder sitt eget forhold (128 × 72).
+- **Rotasjon:** retningen er satt etter fasiten. I `forhandsvisning_jumpscare.gif` står venstre side høyest i første
+  bilde, så «−18°» i tabellen betyr med klokka på skjermen.
+- **Skarp skalering:** begge bildene tegnes med nærmeste nabo, også rotert.
+- **Risting** på bilde 10–13: en tilfeldig retning per bilde (vanlig tilfeldighet), 1,2 % av skjermhøyden. Med
+  reduserte blinkeffekter er den 25 % av det, og med «Skjermristing» av er den borte.
+- **Ventetiden** før første bilde er 0,1–0,3 s, trukket med `crypto.getRandomValues` og aldri med strømmene i
+  «Dagens vakt».
+- **Etter hoppet:** 0,12 s helt svart, så «DU HAR FÅTT SPARKEN» i 2,98 s, og slutt-skjermen kommer ca. 3,1 s etter
+  siste bilde. Hele forløpet tar ca. 4 s.
+- **Lyd:** «svisj» starter på bilde 1 og varer gjennom hoppet (0,78 s). «Dunk» kommer på bilde 13. Taket på
+  lydstyrken og volum og demping er som før.
+- **Bildefilene:** begge bildene lastes ved oppstart. Det gamle bildet `jumpscare_thomas.png` er fjernet fordi det
+  ikke brukes lenger. `figur_thomas.png` og `portrett_thomas.png` er som før. Forhåndsvisningen
+  (`?debug=karakterer`) viser de to nye bildene. GIF-en er bare brukt som fasit og ligger ikke i prosjektet.
+- **Beholdt uendret:**
+  - når jumpscaren spilles;
+  - låst resultat;
+  - innstillingen «Jumpscare»;
+  - hoppe over etter 0,5 s, og teksten i minst 2 s;
+  - `?debug=jumpscare`, som spiller det nye hoppet.
+
+### Tester
+- **Bilde for bilde i 640 × 360:** de 13 bildene ble lagt side om side og sammenlignet med GIF-en. Størrelse,
+  plassering, skjev start, bytte til ropende ved bilde 6 og ansiktet som fyller skjermen på slutten stemmer.
+- **Tidslinjen i 1/60 s steg, slik spillet kjører den:**
+  - bildene skifter ca. hvert 60. ms;
+  - svisj kommer på bilde 1 og dunk på bilde 13;
+  - svart, så teksten, og ferdig 3,1 s etter siste bilde.
+- **Hoppe over:** et trykk ved 0,3 s gjør ingenting, ved 0,55 s går det til den svarte skjermen, og teksten blir
+  stående minst 2 s. Med innstillingen av går det rett til teksten og videre etter 3,1 s.
+- **En ekte runde** som ender med sparken: svart skjerm, jumpscare, så slutt-skjermen «Du har fått sparken!».
+- **Simulatoren:** alle determinismesjekkene er OK. Typesjekken har de samme 4 kjente advarslene som før.
+- **DOKUMENTASJON.md:** delen om game over fra versjon 7.5 hadde havnet midt i bosstabellen. Tabellen er satt
+  sammen igjen, og game over har fått sin egen del.
+- **Stresstest:** ikke kjørt, fordi nettleserpanelet var skjult og tallene da blir misvisende. Hoppet kjører først
+  etter at runden er over og påvirker ikke spillet. Det tegner bare når bildet skifter, ca. 16 ganger i sekundet.
+
+## Versjon 7.5 – 1. desember 2026 (endringsprompt 9)
+
+Bygget på versjon 7.4. Det den andre utvikleren har laget, er bare endret der prompten sier det (ordet «våpen» i
+seksjon 5). Det er beskrevet under.
+
+### 1–4. Game over: sjefen Thomas
+**Når:** jumpscaren spilles hver gang vakta er tapt, enten fordi energien er tom eller fordi en bossnedtelling har
+gått ut. Den spilles ikke når spilleren avslutter fra pausemenyen, og ikke når stresstesten avslutter runden.
+Bot-testen bruker ikke spillskjermen i det hele tatt.
+
+**Ny ordning:** jumpscaren erstatter den korte frysen med «DU HAR FÅTT SPARKEN!». Feltet `bosses.firedPause` er
+fjernet fordi det ikke brukes lenger.
+
+**Låst resultat:** runden har status `done` og tikker ikke mer, så score, tid og statistikk står fast. Når
+slutt-skjermen åpnes, sjekkes resultatet mot et øyeblikksbilde som ble tatt da runden sluttet. Avvik gir en feilmelding
+i konsollen. Testet: uendret.
+
+**Forløpet** (`CONFIG.jumpscare`):
+1. Spillet fryser, HUD-en forsvinner og bildet tones ned.
+2. Liten sur Thomas venter 0,1–0,4 s. Ventetiden trekkes med `crypto.getRandomValues`, ikke med strømmene i «Dagens
+   vakt» (og ikke med `Math.random`, som prosjektet ikke bruker).
+3. Han hopper i fem bilder (10, 30, 60, 90 og 120 % av skjermhøyden) med en bue oppover.
+4. Det sure fjeset fyller skjermen i 0,35 s med kort risting.
+5. Brått svart, og så «DU HAR FÅTT SPARKEN» i rød pikselskrift (#e01b24, ca. 2/3 av skjermbredden) i 3 s.
+6. Slutt-skjermen.
+
+Målt bilde for bilde i nettleseren:
+
+| Hva | Resultat |
+| --- | --- |
+| Ventetid | 0,10–0,38 s (20 forsøk) |
+| Svart skjerm | ca. 0,8 s |
+| Statistikk | ca. 3,9 s |
+| Hoppe over ved 0,3 s | ingen effekt |
+| Hoppe over ved 0,55 s | rett til den svarte skjermen |
+| Klikk 0,5 s inn i teksten | ingen effekt |
+| Klikk etter 2 s | videre |
+| Innstillingen av | rett til svart skjerm og tekst |
+
+**Grafikk:**
+- `assets/thomas/` har de tre bildene, kopiert byte for byte.
+- Hoppet bruker bare `jumpscare_thomas.png`, med nærmeste-nabo og heltallsskalering på et eget lerret over hele
+  vinduet, i ekte skjermpiksler.
+- Bildene og den røde skriften lages ved oppstart, så det blir ikke noe hakk.
+- Ingen figurer, lyder eller grafikk fra andre spill er brukt.
+
+**Lyd:**
+- To nye lyder laget i koden: «svisj» (stigende) og «dunk» (lav og dump).
+- Ingen skrik.
+- Lydene følger volum og demping og har et fast tak på toppnivået (`jumpscare.soundCap`).
+
+**Innstillinger og hensyn:**
+- Den nye innstillingen «Jumpscare når du får sparken» er på som standard og huskes lokalt.
+- Det er ingen blink.
+- Ristingen er 20 % med reduserte blinkeffekter, og borte med «Skjermristing» av.
+- `?debug=jumpscare` spiller jumpscaren direkte.
+- Thomas vises i `?debug=karakterer` med alle tre bildene.
+
+### 5. «Våpen» heter nå «hjelpemidler»
+- Alle steder spilleren ser ordet, er det byttet til «hjelpemiddel»/«hjelpemidler», bøyd riktig. Det er 30 steder i
+  `index.html`, `js/config.js`, `js/ui.js`, `js/upgrades.js`, debug-overlegget, bot-rapporten og
+  `measure-weapons`. Eksempler:
+  - «Nytt hjelpemiddel (2 av 4 plasser brukt)»;
+  - «Mest effektive hjelpemiddel»;
+  - «oppgraderinger på hjelpemidlene»;
+  - «+10 % hjelp på alle hjelpemidler»;
+  - «Frigjør én plass for hjelpemidler»;
+  - «Prosjektil-hjelpemidler»;
+  - «Start-hjelpemiddel» i forhåndsvisningen.
+- Et søk etter «våpen» og «våpn» i all spilltekst gir nå null treff. Mapper, filer, variabler, funksjoner og nøkler
+  er ikke endret.
+- **Den andre utviklerens tekster** (passivene fra versjon 5–6.1, effektene og stat-arket) er endret bare for dette
+  ordet, slik prompten sier.
+- Oppslagstavla sa «Ti oppgraderinger på et våpen». Det stemte ikke etter nivåtaket i versjon 7.2, så teksten er nå
+  «Et hjelpemiddel på nivå 9 + riktig passiv gir en kombinasjon».
+
+### 6. Nytt utseende på Nørdic-konsulenten
+- **Genseren** er oransje (#ee7a1c, mørkere skygger fra fargerampen). «NØRDIC» og logoen «{N}» er mørk marineblå
+  (#1c2547), så de synes godt mot oransje. Portrettet, posene og glad-bildet lages fra samme data og har også fått
+  den oransje genseren.
+- **Notene er Wi-Fi-ikoner:** angrepet «Du er nummer 47 i køen» sender nå små lilla Wi-Fi-ikoner (en prikk med to
+  buer, tegnet piksel for piksel). Det er samme prosjektil, ring, fart, levetid og sinking som før. Lilla skiller
+  seg fra spillerens turkise og gule effekter og fra de rødtonede fiendeskuddene.
+- **Konflikt:** passiven «Vaktmester» (den andre utviklerens) sier fortsatt «treghet fra … ventemusikk». Prompten
+  gir bare unntak for ordet «våpen», så teksten er ikke endret. Den bør kanskje bli «kø-Wi-Fi».
+
+### Tester
+- **Nettleseren:**
+  - `?debug=jumpscare`;
+  - en ekte runde som ender med sparken (jumpscare, så slutt-skjermen «Du har fått sparken!», HUD-en tilbake og
+    resultatet uendret);
+  - avslutning fra pausemenyen (ingen jumpscare);
+  - tidslinjen bilde for bilde;
+  - Nørdic og Wi-Fi-ikonet i stor skala;
+  - forhåndsvisningen.
+- **Simulatoren:** alle determinismesjekkene er OK. Typesjekken har de samme 4 kjente advarslene som før.
+- **Stresstest:** ikke kjørt denne gangen. Nettleserpanelet var skjult, så nettleseren bremset bildene og tallene
+  ville vært misvisende. Det som er endret i selve spillet, er ett nytt bilde for Wi-Fi-skuddet (samme antall
+  tegninger som notene) og nye farger på Nørdic. Jumpscaren kjører først etter at runden er over.
+
+### Filer
+`assets/thomas/` (3 nye), `js/jumpscare.js` (ny), `js/main.js`, `js/config.js`, `js/settings.js`, `js/sound.js`,
+`js/ui.js`, `js/upgrades.js`, `js/bot.js`, `js/figures.js`, `js/sprites.js`, `js/renderer.js`,
+`tools/measure-weapons.js`, `index.html`, `css/style.css`, `README.md`, `DOKUMENTASJON.md`, `ENDRINGSLOGG.md` og
+`package.json` (7.5.0).
+
 ## Versjon 7.4 – 30. november 2026 (endringsprompt 8)
 
 Bygget på versjon 7.3. Ingenting av det den andre utvikleren har laget, er endret. Skins er bare utseende.

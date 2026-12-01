@@ -16,6 +16,7 @@
   <canvas id="hud" aria-hidden="true"></canvas>
   <!-- The Matrix: the short animation when the combination is chosen (the game is paused; click or a key skips it) -->
   <canvas id="matrixFx" width="640" height="360" aria-label="The Matrix – klikk eller trykk en tast for å hoppe over" hidden></canvas>
+  <canvas id="jumpscare" width="640" height="360" aria-label="Du har fått sparken – klikk eller trykk en tast for å gå videre" hidden></canvas>
 
   <div id="hudButtons" hidden>
     <button id="soundButton" class="round" aria-label="Lyd av/på"></button>
@@ -44,7 +45,7 @@
         </section>
         <section>
           <h2>Oppslagstavle</h2>
-          <p class="muted small">Ti oppgraderinger på et våpen + riktig passiv gir en kombinasjon. De du har funnet, henger her.</p>
+          <p class="muted small">Et hjelpemiddel på nivå 9 + riktig passiv gir en kombinasjon. De du har funnet, henger her.</p>
           <ul id="noticeBoard" class="boardList"></ul>
         </section>
       </div>
@@ -151,6 +152,7 @@
         <label class="row"><span>Reduserte blinkeffekter</span><input type="checkbox" id="i-blink" class="toggle"></label>
         <label class="row"><span>Trefftall over advokatene</span><input type="checkbox" id="i-hitNumbers" class="toggle"></label>
         <label class="row"><span>Frustrasjonsbarer</span><input type="checkbox" id="i-bars" class="toggle"></label>
+        <label class="row"><span>Jumpscare når du får sparken</span><input type="checkbox" id="i-jumpscare" class="toggle"></label>
         <p class="muted small">Alle ser like stort område av kartet, uansett skjerm og spillstørrelse.</p>
       </section>
       <div class="buttonRow">

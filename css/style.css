@@ -255,6 +255,8 @@ strong { font-weight: normal; color: var(--primary-dark); }
 .card.matrix:hover { background-color: #12261a; }
 /* The Matrix animation: over the game, scaled exactly like it (set by main.js) */
 #matrixFx { position: fixed; z-index: 30; image-rendering: pixelated; cursor: pointer; background: transparent; }
+/* Endringsprompt 9: the game-over jumpscare covers the whole window, drawn in real device pixels */
+#jumpscare { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 10000; image-rendering: pixelated; cursor: pointer; background: transparent; }
 #noticeBoard li.matrix { background: #0d1a10; color: #c8ffd4; box-shadow: 0 0 0 0.2em #2fd06a; }
 #noticeBoard li.matrix small { color: #7dff9e; }
 @media (max-width: 760px) {

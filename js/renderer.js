@@ -383,7 +383,7 @@ export class Renderer {
       const q = s.enemyShots.items[i];
       const wobble = fewerFlashes ? 0 : Math.round(Math.sin(now * 10 + i));
       if (q.kind === 'note') {
-        // hold music: harmless, so no red glow
+        // the queue's Wi-Fi symbols (Endringsprompt 9, were music notes): they only slow you down, so no red glow
         drawSprite(ctx, item.note, q.x, q.y + wobble);
         continue;
       }

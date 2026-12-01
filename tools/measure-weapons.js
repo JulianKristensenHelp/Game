@@ -91,7 +91,7 @@ const counted = rows.filter((r) => r.id !== 'headset' && r.id !== 'matrix');
 const avgMax = counted.reduce((a, r) => a + r.max, 0) / Math.max(1, counted.length);
 const avgEvo = counted.reduce((a, r) => a + r.evo, 0) / Math.max(1, counted.length);
 console.log('Hjelp per sekund (60 s, 150 advokater jevnt spredt 40–300 px rundt spilleren):\n');
-console.log('Våpen'.padEnd(22) + 'Nivå 9'.padStart(8) + '  snitt'.padStart(7) + '   ' + 'Kombinasjon (nivå 10)'.padEnd(30) + 'Hjelp/s'.padStart(9) + '  i forhold til snitt');
+console.log('Hjelpemiddel'.padEnd(22) + 'Nivå 9'.padStart(8) + '  snitt'.padStart(7) + '   ' + 'Kombinasjon (nivå 10)'.padEnd(30) + 'Hjelp/s'.padStart(9) + '  i forhold til snitt');
 for (const r of rows) {
   const tail = r.id === 'headset' ? '(forsvar – blokkerer treff)' : ((r.evo / avgEvo) * 100).toFixed(0) + ' %';
   const maxRel = r.id === 'headset' ? '' : ((r.max / avgMax) * 100).toFixed(0) + ' %';

@@ -176,10 +176,12 @@ export const JOHAN = /** @type {any[]} */ ([{ johanVariant: 0 }, { johanVariant:
 
 /**
  * Boss 1, the Nørdic consultant: an invented IT supplier («Nørdic», a pun on «nørd», nerd) with its own simple logo
- * – a pair of curly brackets around an «N» – in forest green and lime. Short dark hair, stubble, headset.
+ * – a pair of curly brackets around an «N». Short dark hair, stubble, headset.
+ * Endringsprompt 9: an orange top (was forest green) with darker orange shadows (from the palette ramp), and the logo
+ * and the name in dark navy so they stand out on the orange (were lime). Only the look changed.
  */
 export const NORDIC = /** @type {(Variant & {skinHex: string, belt: string, shoes: string})[]} */ ([
-  { ...COMMON, skin: 2, skinHex: '#e3b08c', style: 'short', hair: '#3a2a20', beard: 'beard', neck: 'none', clothes: '#24573f', shirt: '#24573f', accent: '#b7e34a', pants: '#3a3d44', belt: '#1d1d22', shoes: '#25252b' },
+  { ...COMMON, skin: 2, skinHex: '#e3b08c', style: 'short', hair: '#3a2a20', beard: 'beard', neck: 'none', clothes: '#ee7a1c', shirt: '#ee7a1c', accent: '#1c2547', pants: '#3a3d44', belt: '#1d1d22', shoes: '#25252b' },
 ]);
 
 /** Boss 2 has no person to vary – one look. */
