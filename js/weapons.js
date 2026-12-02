@@ -202,14 +202,44 @@ function activateRemote(s, w, t) {
   }
 }
 
-/** Trådløse mus (wireless mice): orbit along a track. Hits in a ring, not right around the player. */
+/**
+ * A wireless mouse's hit radius right now: its size × «Ekstra RAM», never over CONFIG.weapons.mouse.maxSize
+ * (Endringsprompt 12). Shared by the logic, the renderer and the stat sheet so they can never disagree.
+ * @param {{size: number}} t the weapon's stats @param {number} area the player's area bonus
+ */
+export function mouseSize(t, area) {
+  return Math.min(V.mouse.maxSize, t.size * area);
+}
+
+/** True when Trådløse mus has its inner ring: from level «innerLevel», and always as Musematta (Endringsprompt 12). */
+export function mouseInnerRing(w) {
+  return w.evo || 1 + w.picks >= V.mouse.innerLevel;
+}
+
+/**
+ * Trådløse mus (wireless mice): mice orbit on a FIXED track (Endringsprompt 12: no upgrade or passive moves it, so
+ * the ring stays tight around the player). From level 5 an inner ring turns the other way, closer to the player.
+ * Hits in a ring, not right around the player. Both rings share the lawyers' hit pause.
+ */
 function updateMouse(s, w, t, dt) {
+  const p = s.player;
+  const turn = t.rotation * p.mod.duration * dt;
+  w.angle = (w.angle + turn) % TAU;
+  const size = mouseSize(t, p.mod.area);
+  mouseRing(s, t, w.angle, t.track, size);
+  if (mouseInnerRing(w)) {
+    // (w.aim is free on the mouse, so it holds the inner ring's angle; it turns the other way)
+    w.aim = (w.aim - turn) % TAU;
+    mouseRing(s, t, w.aim, V.mouse.innerTrack, size);
+  }
+}
+
+/** One ring of «t.count» mice at radius R from the player, starting at angle a0. */
+function mouseRing(s, t, a0, R, size) {
   const p = s.player, out = s.hitList, f = s.enemies.items;
-  w.angle = (w.angle + t.rotation * p.mod.duration * dt) % TAU;
-  const R = t.track * p.mod.area;
   for (let i = 0; i < t.count; i++) {
-    const a = w.angle + (i * TAU) / t.count;
-    const n = s.grid.find(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, 6, out);
+    const a = a0 + (i * TAU) / t.count;
+    const n = s.grid.find(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, size, out);
     for (let j = 0; j < n; j++) {
       const e = f[out[j]];
       if (e.mouseCd <= 0) {
@@ -522,7 +552,7 @@ function updateGuard(s, w, t, dt, matrix) {
     for (let i = 0; i < 3; i++) placeWall(s, a0 + (i * TAU) / 3, t, matrix, 1);
   } else {
     for (let i = 0; i < dirs.length; i++) {
-      if (s.projCounter.wall >= BG.maxWalls) break;
+      if (s.projCounter.wall >= (matrix ? V.matrix.maxWalls : BG.maxWalls)) break;
       placeWall(s, dirs[i], t, matrix);
     }
   }

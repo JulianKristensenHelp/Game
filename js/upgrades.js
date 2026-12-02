@@ -61,8 +61,17 @@ export function weaponMaxed(w) {
 export function capViolations(s) {
   const out = [];
   for (const w of s.player.weapons) if (!w.evo && w.id !== 'matrix' && 1 + w.picks > G.weaponLevel) out.push(`${w.id} nivå ${1 + w.picks} > ${G.weaponLevel}`);
-  for (const p of s.player.passives) if (p.level > G.passiveLevel) out.push(`${p.id} nivå ${p.level} > ${G.passiveLevel}`);
+  for (const p of s.player.passives) if (p.level > passiveMax(p.id)) out.push(`${p.id} nivå ${p.level} > ${passiveMax(p.id)}`);
   return out;
+}
+
+/**
+ * A passive's max level (Endringsprompt 12): its own «maxLevel» when its effect stops stacking earlier, otherwise
+ * CONFIG.limits.passiveLevel. A passive at its max is never offered again.
+ * @param {string} id
+ */
+export function passiveMax(id) {
+  return /** @type {any} */ (P[id])?.maxLevel ?? G.passiveLevel;
 }
 
 const findWeapon = (s, id) => s.player.weapons.find((w) => w.id === id);
@@ -211,7 +220,7 @@ export function applyRule(base, rule, n) {
 export function givePassive(s, id) {
   const p = findPassive(s, id);
   if (p) {
-    if (p.level >= G.passiveLevel) return;
+    if (p.level >= passiveMax(id)) return;
     p.level++;
   } else {
     if (s.player.passives.length >= G.passives) return;
@@ -437,7 +446,7 @@ function candidates(s, exclude, onlyWeapons) {
     const p = findPassive(s, id);
     const level = p ? p.level : 0;
     if (exclude.has(id)) continue;
-    if (p ? level < G.passiveLevel : sp.passives.length < G.passives) list.push({ kind: 'passive', id, key: id, weight: p ? WEIGHT.ownedPassive : WEIGHT.freshPassive });
+    if (p ? level < passiveMax(id) : sp.passives.length < G.passives) list.push({ kind: 'passive', id, key: id, weight: p ? WEIGHT.ownedPassive : WEIGHT.freshPassive });
   }
   return list;
 }
@@ -458,13 +467,15 @@ function makeCard(s, c, tier) {
     const p = findPassive(s, c.id);
     const level = p ? p.level : 0;
     const text = P[c.id].levelText ? P[c.id].levelText[level] : P[c.id].text;
-    return { kind: 'passive', id: c.id, icon: c.id, name: P[c.id].name, levelText: p ? `Passiv · Nivå ${level + 1} av ${G.passiveLevel}` : `Passiv · Ny (${sp.passives.length} av ${G.passives} brukt)`, text, tier, highlighted: false, key: c.key, weight: c.weight };
+    return { kind: 'passive', id: c.id, icon: c.id, name: P[c.id].name, levelText: p ? `Passiv · Nivå ${level + 1} av ${passiveMax(c.id)}` : `Passiv · Ny (${sp.passives.length} av ${G.passives} brukt)`, text, tier, highlighted: false, key: c.key, weight: c.weight };
   }
   const w = /** @type {any} */ (findWeapon(s, c.id));
   const grants = c.fx ? effectGrants(w, c.fx, tier) : grantsFor(w, c.stat, tier);
   const next = weaponLevel(w) + 1;
   const combo = next >= G.weaponLevel ? ' · maks, klar for kombinasjon' : '';
-  return { kind: 'upgrade', id: c.id, icon: c.id, name: weaponName(w), levelText: `${tierName} · Nivå ${next} av ${G.weaponLevel}${combo}`, text: grantsText(w, grants), tier, highlighted: false, key: c.key, grants, weight: c.weight };
+  // Endringsprompt 12: the card that takes Trådløse mus to its inner-ring level says so (the ring is free, any tier)
+  const bonus = c.id === 'mouse' && next === V.mouse.innerLevel ? ' · ' + V.mouse.innerText : '';
+  return { kind: 'upgrade', id: c.id, icon: c.id, name: weaponName(w), levelText: `${tierName} · Nivå ${next} av ${G.weaponLevel}${combo}`, text: grantsText(w, grants) + bonus, tier, highlighted: false, key: c.key, grants, weight: c.weight };
 }
 
 /** Weighted draw without replacement from a list of candidates. */

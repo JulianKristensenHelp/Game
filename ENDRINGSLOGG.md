@@ -1,5 +1,134 @@
 # Endringslogg
 
+## Versjon 7.9 – 2. desember 2026 (endringsprompt 12)
+
+Bygget på versjon 7.8. Fire endringer etter siste playtest. Av det den andre utvikleren har laget, er bare maks nivå
+for Sikkerhetskopi endret, slik prompten uttrykkelig sier (seksjon 4). Alle nye tall står i `js/config.js`.
+
+### 1. Karakternavn på topplisten
+- Etter spillerens navn står karakterens navn i parentes, i litt mindre og svakere skrift: «Kari Nordmann (Jin)».
+  Figuren står foran navnet som før, og flytteesken for sparken står etter.
+- Navnet hentes fra `CONFIG.characters`, så det er Jin, Julian, Johannes eller Odyssefs, som i karaktervalget.
+- Gjelder topplisten på startskjermen og på slutt-skjermen (begge tegnes av samme funksjon). Introvideoens oppdiktede
+  toppliste er en del av videofilen og er ikke laget på nytt.
+- Er plassen for liten, forkortes bare spillerens navn med «…». Karakternavnet kortes aldri. Navnekolonnen tar nå
+  plassen de andre kolonnene lar være igjen, så Poeng og Tid aldri blir skjøvet ut av boksen. Hele spillernavnet vises
+  når du holder musa over det.
+
+### 2. Ny oppbygging av Trådløse mus
+- **Fast bane:** musene går 30 piksler fra spilleren (`CONFIG.weapons.mouse.base.track`). Ingen kort og ingen passiv
+  endrer den, heller ikke Ekstra RAM (før ble banen ganget med område-bonusen). Boten kjører med 30.
+- **Avstand fjernet som kort:** `track` er ikke lenger en vekstregel, så den kan ikke trekkes uansett sjeldenhet.
+  «Pause per advokat» er også fjernet som kort, fordi prompten sier at kortene bare skal være av de fire typene under.
+  Effektkortene (sjeldne kort som «Venter på IT») er som før.
+- **Kortene er nå:** antall mus (maks 12 per ring), rotasjonsfart (maks 9), hjelp og **musestørrelse** (nytt: +0,5 px
+  treffradius per steg, maks 12 px). Hvor mye kortet gir, følger sjeldenheten som før (2/4/6/10 steg). Ekstra RAM
+  gjør musene større, men aldri over 13 px (`maxSize`). Treffradiusen var før et fast tall i koden (6 px).
+- **Indre ring på nivå 5:** en ring med like mange mus 17 piksler fra spilleren (`innerTrack`) som går motsatt vei. Den
+  kommer i tillegg til kortet på nivå 5 (kortet sier «På kjøpet: en indre ring med mus som går motsatt vei.») og er lik
+  uansett sjeldenhet. Antall, fart, hjelp og størrelse gjelder for begge ringene. Begge ringene deler pausen per
+  advokat (0,4 s), så samme advokat ikke får dobbelt hjelp bare fordi den treffes av begge.
+- **Musematta:** alltid begge ringene i fast avstand, 8 mus i hver, 10 px store mus og 7,5 rad/s (var én ring med
+  8 mus 72 piksler ut). Med Nye batterier passerer en mus et gitt punkt på banen omtrent hver tiendedel av et sekund, mens en
+  advokat bruker ca. et halvt sekund på å krysse treffbåndet. Det er derfor nesten ikke mulig å gå gjennom.
+- **Grunnverdier etter bot-testen:** hjelp 12 → 15 per treff, Musematta 38 → 46.
+- **Tegning:** begge ringene vises som svake sirkler. En mus som er større enn utgangspunktet, viser treffområdet som
+  en svak skive. Det er noen få ekstra små bilder, og ingen nye effekter som blinker.
+- **Statistikken ved nivåopp** viser musestørrelsen og «indre ring: ja» eller «fra nivå 5».
+
+### 3. Sterkere The Matrix
+Promptens utgangsverdier er brukt uendret. Bot-testen viste at de holdt (se testrapporten).
+- Mini-printerne gir 40 → 54 hjelp og brannmurene 11 → 15 (+35 %).
+- Kode-regnet kommer hvert 9. sekund (var 12.) og hjelper 24 per takt (var 20).
+- Bullet time varer 4 sekunder (var 3). Den sinker fortsatt alt fiendtlig til 50 %, og spilleren tar skade som før.
+- Én mini-printer mer per kast (3 → 4, samtidig 7 → 8) og én brannmur mer (2 → 3). Takene er de samme som før
+  (6 per kast, 12 mini-printere), men The Matrix har fått sitt eget tak på 4 brannmurer samtidig (`matrix.maxWalls`),
+  ellers ville den ekstra brannmuren blitt stoppet av Livvaktens tak på 3.
+- Kortteksten sier nå «hvert 9. sekund».
+
+### 4. Sikkerhetskopi: maks nivå 3
+- **Maks nivå per passiv:** en passiv kan ha sitt eget tak (`maxLevel`). Uten det gjelder `CONFIG.limits.passiveLevel`
+  (5) som før. Sikkerhetskopi har `maxLevel: 3`.
+- **Etter nivå 3** tilbys den aldri igjen. Kortet viser «Nivå 3 av 3». Statistikken ved nivåopp viser «3/3», og
+  tallet på HUD-ikonet blir gult når en passiv er på sitt tak. Debug-sjekken for nivåtak bruker det nye taket.
+- **Effekten er uendret:** ett ekstra dødelig treff per nivå, maks 3. Beskrivelsen sier nå «per nivå (maks nivå 3)»,
+  og det stemmer med koden. Ingen kombinasjon krever Sikkerhetskopi.
+- **De andre passive er sjekket.** Ingen andre har samme problem, så ingen andre er endret:
+
+  | Passiv | Tak i koden | Nås på nivå |
+  | --- | --- | --- |
+  | Dobbel skjerm | 25 % | 5 |
+  | Ergonomisk stol | 30 % | 5 |
+  | Brannmur | 30 % | 5 |
+  | Vaktmester | 75 % | 5 |
+  | Shopkeeperen | felles erfaringstak +50 % | ikke nådd på nivå 5 (40 %, med Julian 46 %) |
+  | Raskere SSD | minst 20 % av tiden | ikke nådd på nivå 5 (60 %) |
+  | Hesteskoen (fjerde kort) | 100 % | ikke nådd på nivå 5 (60 %) |
+
+  Resten har ikke noe tak, så hvert nivå virker.
+
+### Testrapport
+**Våpenmåling** (`tools/measure-weapons.js`, 150 advokater 40–300 px rundt spilleren, hjelp per sekund):
+
+| | Før | Etter |
+| --- | --- | --- |
+| Trådløse mus, nivå 9 | 500 (138 % av snittet) | 531 (146 %) |
+| Musematta | 1 077 (112 %) | 858 (91 %) |
+| The Matrix | 1 973 (204 %) | 3 932 (415 %) |
+| Beste vanlige kombinasjon (Full omstart) | 1 314 (136 %) | 1 314 (139 %) |
+
+The Matrix er klart høyest. Målingen overvurderer kode-regnet (alle 150 advokater er på skjermen hele tiden), så den
+store økningen kommer mest derfra. Musematta er lavere her fordi målingen flytter advokatene som kommer nærmere enn
+15 piksler, mens den faste banen er laget for å stoppe dem som går mot spilleren. Bot-testen er derfor det som
+avgjør for musene.
+
+**Bot-testen** (`node tools/bot-test.js 120 --alle`, dagens vakt 2026-11-27, samme seeder før og etter):
+
+| | Før | Etter |
+| --- | --- | --- |
+| God spiller, median / beste 10 % fra / lengste | 13,8 / 14,9 / 15,4 min | 14,2 / 14,9 / 15,4 min |
+| Ekspert, median / beste 10 % fra / lengste | 14,1 / 15,0 / 15,9 min | 14,3 / 15,1 / 15,9 min |
+| Nybegynner, median | 2,8 min | 3,0 min |
+| Trådløse mus, hjelp/s (god / ekspert) | 47 / 47 | 46 / 49 |
+| Skru av og på (det andre startvåpenet som område) | 48 / 48 | 53 / 55 |
+| Musematta, hjelp/s (god / ekspert) | 185 / 154 | 199 / 221 |
+| Median av de vanlige kombinasjonene (ekspert) | ca. 210 | ca. 225 |
+| Fokusert bot med Julian (starter med musene), median | 5,0 min | 13,9 min |
+
+- Trådløse mus ligger nå på linje med de andre område-våpnene, og Musematta midt blant kombinasjonene. Før lå
+  Musematta i nedre del.
+- Den fokuserte boten med bare musene lever mye lenger: den faste ringen er en god vegg tidlig i vakta. Den gir
+  ikke mer hjelp enn andre (126 hjelp/s mot 115–266 for de andre fokuserte våpnene), men den beskytter bedre. Det er
+  det prompten ber om, men det bør følges med på i neste playtest.
+- Ingen gruppe kommer over 16 minutter. Målet om at de beste ryker rundt 15 minutter står ved lag. Litt av den lengre
+  medianen kommer av at Sikkerhetskopi ikke lenger kan tas på nivå 4–5, så boten bruker de kortene på noe nyttig.
+
+**The Matrix i spill:** boten fikk The Matrix bare én gang i 480 runder, så den ble testet for seg selv. Ekspert-boten
+fikk The Matrix ved 9:00 (80 runder, 73 levde til da):
+
+| | Median | Beste 10 % fra | Lengste | The Matrix hjelp/s |
+| --- | --- | --- | --- | --- |
+| Uten The Matrix | 14,4 min | 15,1 | 15,9 | – |
+| Gamle verdier | 14,7 min | 15,3 | 15,7 | 487 |
+| Nye verdier | 15,0 min | 15,7 | 16,0 | 671 |
+
+En god spiller som får den, holder ut litt lenger (ca. et halvt minutt), men blir ikke usårbar. I vanlig spill er
+hjelp per sekund begrenset av hvor mange advokater som kommer. Derfor ligger The Matrix på høyde med de sterkeste
+kombinasjonene (Allmøte på Teams 706–807 hos god og ekspert), og ikke langt over dem slik som i våpenmålingen. Høyere
+hjelp ga nesten ingenting mer i spill (711–723 hjelp/s med +20 % ekstra), så verdiene er ikke skrudd lenger opp.
+
+**Simulatoren:** deterministisk JA, Dobbel skjerm JA, utseende påvirker ikke spillet JA, rundeseed JA og Dagens vakt
+JA.
+
+**I nettleseren:** topplisten er sjekket i 800 og 1280 piksler bredde med lange navn, sparken og egen rad utenfor
+topp 20. Musematta med begge ringene og HUD-en er sjekket i spillet. Ingen feil i konsollen.
+
+**Stresstest** i `?debug&utenGPU`, «main» (The Matrix med de nye verdiene, Tofaktor, Kontorprinteren, Ping of Death
+og Anonymous), 5 minutter med 400 advokater, i nettleserpanelet på utviklermaskinen: snitt 120 FPS, laveste 112,
+frametid snitt 2,5 ms, 8 hakk over 16,7 ms på 5 minutter, minne 5,5 → maks 9,7 MB. Versjon 7.7 målte snitt 119 og
+laveste 112 på samme måte. Musematta-scenariet (`kombo2`) ble ikke kjørt for seg; den nye ringen tegner 8 små bilder
+og 8 skiver ekstra, som er ubetydelig ved siden av 400 advokater.
+
 ## Versjon 7.8 – 2. desember 2026 (ytelse på kontor-PC uten grafikkort)
 
 Bygget på versjon 7.7. Bare tegningen er endret. Balansen og oppførselen i spillet er uendret: simulatoren gir de

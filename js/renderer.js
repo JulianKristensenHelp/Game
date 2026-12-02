@@ -8,7 +8,7 @@ import { makeSprites, ring, splash, drawSprite } from './sprites.js';
 import { Figures, TILE, POSE } from './figures.js';
 import { TYPE_NAMES, figureType } from './enemies.js';
 import { BitmapFont, textWidth, HEIGHT as FONT_H } from './pixelfont.js';
-import { weaponStats, spiralPos, angelPos } from './weapons.js';
+import { weaponStats, spiralPos, angelPos, mouseSize, mouseInnerRing } from './weapons.js';
 import { Rng, TAU, mmss } from './utils.js';
 import { makeCanvas, ctx2d } from './pixel.js';
 import { icon } from './icons.js';
@@ -723,15 +723,32 @@ export class Renderer {
       const w = p.weapons[i];
       if (w.id !== 'mouse') continue;
       const t = weaponStats(w);
-      const R = t.track * p.mod.area;
+      // Endringsprompt 12: the track is fixed (never scaled), and from level 5 an inner ring turns the other way
+      const inner = mouseInnerRing(w);
+      const size = mouseSize(t, p.mod.area);
+      const color = w.evo ? '#8fd3ff' : '#14b8a6';
       ctx.globalAlpha = w.evo ? 0.5 : 0.35;
-      drawSprite(ctx, ring(R, w.evo ? '#8fd3ff' : '#14b8a6', w.evo ? 3 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
+      drawSprite(ctx, ring(t.track, color, w.evo ? 3 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
+      if (inner) drawSprite(ctx, ring(CONFIG.weapons.mouse.innerTrack, color, w.evo ? 2 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
       ctx.globalAlpha = 1;
       const set = w.evo ? item.mouseEvo : item.mouse;
-      for (let j = 0; j < t.count; j++) {
-        const a = w.angle + (j * TAU) / t.count;
-        const idx = ((Math.round(((a + Math.PI / 2) / TAU) * 16) % 16) + 16) % 16;
-        drawSprite(ctx, set[idx], p.x + Math.cos(a) * R, p.y + Math.sin(a) * R);
+      // A bigger mouse shows its hit area as a faint disc behind it (only once it is bigger than the base size)
+      const halo = size > CONFIG.weapons.mouse.base.size + 0.5 ? ring(size, color, 1, 0.25) : null;
+      for (let k = 0; k < (inner ? 2 : 1); k++) {
+        const R = k ? CONFIG.weapons.mouse.innerTrack : t.track;
+        const a0 = k ? w.aim : w.angle;
+        for (let j = 0; j < t.count; j++) {
+          const a = a0 + (j * TAU) / t.count;
+          const mx = p.x + Math.cos(a) * R, my = p.y + Math.sin(a) * R;
+          if (halo) {
+            ctx.globalAlpha = 0.5;
+            drawSprite(ctx, halo, mx, my);
+            ctx.globalAlpha = 1;
+          }
+          // (the sprite faces along the direction of travel; the inner ring travels the other way)
+          const idx = ((Math.round(((a + (k ? -Math.PI / 2 : Math.PI / 2)) / TAU) * 16) % 16) + 16) % 16;
+          drawSprite(ctx, set[idx], mx, my);
+        }
       }
     }
     for (let i = 0; i < p.weapons.length; i++) {

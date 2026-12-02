@@ -679,7 +679,8 @@ export const CONFIG = {
    * Max number of weapons and passives, and THE LEVEL CAPS (Endringsprompt 6: the one place they live).
    * weaponLevel = max level of every weapon: a new weapon is level 1 and every upgrade card is +1 level, so a weapon
    * takes weaponLevel − 1 cards. At that level plus its passive (any level) the combination is offered as «level 10»,
-   * and after it the weapon takes no more cards. passiveLevel = max level of every passive.
+   * and after it the weapon takes no more cards. passiveLevel = max level of every passive, unless the passive sets a
+   * lower «maxLevel» of its own (Endringsprompt 12, see «Sikkerhetskopi»).
    * In debug mode a check warns if any weapon or passive ever goes over these caps.
    */
   limits: { weapons: 4, passives: 8, passiveLevel: 5, weaponLevel: 9 },
@@ -877,14 +878,31 @@ export const CONFIG = {
       name: 'Trådløse mus', tag: 'area',
       description: 'Mus kretser i en bane rundt deg og hjelper alle de treffer.',
       countName: 'mus',
-      /** track = distance from the player, rotation = radians per second, hitPause = seconds before the same lawyer can be hit again. */
-      base: { count: 3, track: 40, rotation: 3.0, help: 12, hitPause: 0.45 },
-      growth: { help: { pct: 0.45 }, count: { add: 1, max: 16 }, track: { add: 4, max: 90 }, rotation: { add: 0.6, max: 9 }, hitPause: { mul: 0.88, min: 0.15 } },
+      /**
+       * Endringsprompt 12: a FIXED track. track = distance from the player in logical pixels; it is not a growth rule
+       * and no passive changes it (not even «Ekstra RAM»), so a bigger track can never open a gap the lawyers walk
+       * through. size = hit radius of each mouse (pixels; «Ekstra RAM» scales it), rotation = radians per second,
+       * hitPause = seconds before the same lawyer can be hit again (fixed, shared by both rings).
+       * The cards can only be: count (mice per ring), rotation, help and size. Their size per card still comes from
+       * the rarity tier, like every other weapon.
+       */
+      base: { count: 3, track: 30, size: 6, rotation: 3.0, help: 15, hitPause: 0.4 },
+      growth: { help: { pct: 0.45 }, count: { add: 1, max: 12 }, rotation: { add: 0.6, max: 9 }, size: { add: 0.5, max: 12 } },
+      /** The hard cap on a mouse's hit radius, after «Ekstra RAM» (pixels), so the mice never get unreasonably big. */
+      maxSize: 13,
+      /**
+       * The inner ring (Endringsprompt 12): from this weapon level the weapon also gets a ring of mice that turns the
+       * other way, closer to the player, at «innerTrack» pixels. It is free (on top of that level's card), the same at
+       * every rarity, and uses the same count, rotation, help and size as the outer ring. The combination always has it.
+       */
+      innerLevel: 5, innerTrack: 17,
+      /** Added to the text of the card that takes the weapon to «innerLevel». */
+      innerText: 'På kjøpet: en indre ring med mus som går motsatt vei.',
       effects: ['slow', 'knockback', 'crit', 'linger', 'mark', 'escalation'],
       combination: {
         passive: 'batteries', name: 'Musematta',
-        text: 'Åtte mus suser rundt deg i en bredere og raskere ring.',
-        stats: { count: 8, track: 72, rotation: 5.5, help: 38, hitPause: 0.35 },
+        text: 'To ringer med mus suser så fort rundt deg at de nesten danner en sammenhengende vegg.',
+        stats: { count: 8, track: 30, size: 10, rotation: 7.5, help: 46, hitPause: 0.3 },
       },
     },
     ctrlz: {
@@ -1036,19 +1054,27 @@ export const CONFIG = {
       name: 'The Matrix', tag: 'helper', hidden: true,
       description: 'Skytsengelen og Livvakten i grønn kode, med kode-regn og bullet time.',
       countName: 'mini-printer',
+      /**
+       * Endringsprompt 12 (stronger, the reward for the hardest combination): help 40 → 54 and wallHelp 11 → 15 (+35 %),
+       * perThrow 3 → 4 and max 7 → 8 (one more mini printer per throw), walls 2 → 3 (one more firewall at the same
+       * time, see maxWalls), rainEvery 12 → 9, rainHelp 20 → 24 and rainTime (bullet time) 3 → 4 seconds.
+       * slowMo is unchanged: bullet time slows the threats, it never makes the player untouchable.
+       */
       base: {
-        perThrow: 3, max: 7, interval: 1.7, life: 5, help: 40, burst: 0.25, range: 75,
-        walls: 2, lengthPx: 100, wallHelp: 11, wallInterval: 4, duration: 4, slow: 0.4,
-        rainEvery: 12, rainTime: 3, rainTick: 0.5, rainHelp: 20, slowMo: 0.5,
+        perThrow: 4, max: 8, interval: 1.7, life: 5, help: 54, burst: 0.25, range: 75,
+        walls: 3, lengthPx: 100, wallHelp: 15, wallInterval: 4, duration: 4, slow: 0.4,
+        rainEvery: 9, rainTime: 4, rainTick: 0.5, rainHelp: 24, slowMo: 0.5,
       },
       growth: {
         help: { pct: 0.12 }, wallHelp: { pct: 0.12 }, rainHelp: { pct: 0.15 }, perThrow: { add: 1, max: 6 }, max: { add: 1, max: 12 },
-        walls: { add: 1, max: 3 }, lengthPx: { add: 12, max: 160 }, interval: { mul: 0.92, min: 0.8 }, wallInterval: { mul: 0.9, min: 2.5 },
+        walls: { add: 1, max: 4 }, lengthPx: { add: 12, max: 160 }, interval: { mul: 0.92, min: 0.8 }, wallInterval: { mul: 0.9, min: 2.5 },
       },
+      /** Firewalls standing at the same time for The Matrix (Livvakten's own cap is bodyguard.maxWalls = 3; one more). */
+      maxWalls: 4,
       effects: ['slow', 'crit', 'linger', 'mark', 'escalation'],
       /** What it takes: the angel (increments or combined), the bodyguard's increments, and Shopkeeperen (any level). */
       requires: { angel: 'angel', bodyguard: 'bodyguard', passive: 'certification' },
-      cardText: 'Skytsengelen og Livvakten slås sammen til ett hjelpemiddel i grønn kode. Kode-regn og bullet time hvert 12. sekund. Frigjør én plass for hjelpemidler.',
+      cardText: 'Skytsengelen og Livvakten slås sammen til ett hjelpemiddel i grønn kode. Kode-regn og bullet time hvert 9. sekund. Frigjør én plass for hjelpemidler.',
     },
   },
 
@@ -1086,7 +1112,11 @@ export const CONFIG = {
    * everything, drinkFill/kickTime = bigger energy drinks, slowRes = less slowdown from paper piles, ink and hold music.
    */
   itemPassives: {
-    backup: { name: 'Sikkerhetskopi', value: 1, max: 3, restore: 0.5, grace: 2, text: 'Overlever ett dødelig treff per vakt (maks 3) og får halv energi tilbake.' },
+    /**
+     * maxLevel (Endringsprompt 12): the effect only stacks to «max» revives, so the passive stops at level 3 instead of
+     * CONFIG.limits.passiveLevel – levels 4 and 5 did nothing. Any passive can set its own maxLevel the same way.
+     */
+    backup: { name: 'Sikkerhetskopi', value: 1, max: 3, maxLevel: 3, restore: 0.5, grace: 2, text: 'Overlever ett dødelig treff per vakt per nivå (maks nivå 3) og får halv energi tilbake.' },
     grateful: { name: 'Takknemlige advokater', value: 0.04, text: '+0,04 energi for hver advokat du hjelper.' },
     postIt: { name: 'Post-it-blokk', value: 2, text: 'Lappene gir full erfaring og full poengverdi i 2 sekunder lenger.' },
     bonusScheme: { name: 'Bonusordning', value: 0.1, text: '+10 % poeng fra lapper, hastesaker og bosser.' },
@@ -1239,6 +1269,8 @@ export const STAT_LABEL = {
   wallHelp: ['hjelp fra brannmuren', ''], wallInterval: ['tid mellom brannmurer', 's'], rainHelp: ['hjelp fra kode-regnet', ''],
   maxBalls: ['maks baller', 'n'], rainEvery: ['kode-regn hvert', 's'], rainTime: ['kode-regnet varer', 's'], rainTick: ['kode-regn takt', 's'],
   slowMo: ['bullet time', ''],
+  // Endringsprompt 12: the hit radius of each wireless mouse
+  size: ['musestørrelse', 'px'],
 };
 
 // The sender uses the same fields as the other lawyer types.

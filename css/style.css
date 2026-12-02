@@ -156,8 +156,13 @@ strong { font-weight: normal; color: var(--primary-dark); }
 .leaderboard table { width: 100%; border-collapse: collapse; }
 .leaderboard th { text-align: left; color: var(--muted); font-size: 0.8em; font-weight: normal; text-transform: uppercase; padding: 0.15em 0.3em; }
 .leaderboard td { padding: 0.3em 0.3em; border-top: 0.125em solid #e3ddd0; }
-.leaderboard td.name { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.leaderboard .right { text-align: right; }
+/* (width 100 % + max-width 0: the name column takes whatever room the other columns leave, and never more) */
+.leaderboard td.name { width: 100%; max-width: 0; white-space: nowrap; }
+/* Endringsprompt 12: icon · player name · (character). Only the player's name shrinks and gets «…». */
+.leaderboard .nameCell { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+.leaderboard .nameCell > canvas { flex: none; }
+.leaderboard .playerName { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaderboard .characterName { flex: none; margin-left: 0.3em; font-size: 0.8em; color: var(--muted); }.leaderboard .right { text-align: right; }
 .leaderboard tr.me td { background: #fff3c4; color: var(--text); }
 .leaderboard tr.divider td { text-align: center; color: var(--muted); border-top: none; padding: 0; }
 .leaderboard p { margin: 0.3em 0; }

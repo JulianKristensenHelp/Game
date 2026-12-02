@@ -13,7 +13,7 @@ import { mmss, formatNumber } from './utils.js';
 import { multiplier, multText } from './score.js';
 import { makeCanvas, ctx2d } from './pixel.js';
 import { CAPTURE_IDS } from './capture.js';
-import { weaponLevel } from './upgrades.js';
+import { weaponLevel, passiveMax } from './upgrades.js';
 
 const KB = CONFIG.map.width, KH = CONFIG.map.height;
 const GR = CONFIG.display;
@@ -562,7 +562,7 @@ export class Hud {
     const ctx = ctx2d(this.icons);
     ctx.clearRect(0, 0, this.icons.width, this.icons.height);
     const fs = Math.max(1, st - 1);
-    const drawSlot = (x, y, id, level, evo, empty, label = '') => {
+    const drawSlot = (x, y, id, level, evo, empty, label = '', maxed = false) => {
       ctx.fillStyle = '#1d1626';
       ctx.fillRect(x, y, slot, slot);
       ctx.fillStyle = empty ? '#1d1626' : evo ? '#f5cf3a' : '#5d6b7a';
@@ -583,12 +583,13 @@ export class Hud {
       }
       ctx.drawImage(icon(id), x + st, y + st, 16 * st, 16 * st);
       const t = label || (evo ? '★' : String(level));
-      this.font.draw(ctx, t, x + slot - st, y + slot - FH * fs + fs, evo ? '#ffe066' : '#ffffff', fs, '#1d1626', 'right');
+      this.font.draw(ctx, t, x + slot - st, y + slot - FH * fs + fs, evo || maxed ? '#ffe066' : '#ffffff', fs, '#1d1626', 'right');
     };
     const pRow = 0, vRow = slot + gap;
     for (let i = 0; i < CONFIG.limits.passives; i++) {
       const pa = s.player.passives[i];
-      if (pa) drawSlot(i * (slot + gap), pRow, pa.id, pa.level, false, false);
+      // a passive at its own max level (Endringsprompt 12, e.g. «Sikkerhetskopi» 3 of 3) shows its number in gold
+      if (pa) drawSlot(i * (slot + gap), pRow, pa.id, pa.level, false, false, '', pa.level >= passiveMax(pa.id));
     }
     for (let i = 0; i < CONFIG.limits.weapons; i++) {
       const vw = s.player.weapons[i];

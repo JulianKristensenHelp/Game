@@ -87,7 +87,9 @@ export function makeBot(skill, seed, focus = false) {
         const t = weaponStats(w);
         if (w.id === 'powerCycle') wanted = Math.min(wanted, t.radius * p.mod.area);
         else if (w.id === 'hdmi') wanted = Math.min(wanted, t.lengthPx * p.mod.area);
-        else if (w.id === 'mouse' || (w.id === 'ctrlz' && w.evo)) wanted = Math.min(wanted, (t.track ?? t.radius) * p.mod.area);
+        // (the mice's track is fixed, Endringsprompt 12: «Ekstra RAM» does not move it)
+        else if (w.id === 'mouse') wanted = Math.min(wanted, t.track);
+        else if (w.id === 'ctrlz' && w.evo) wanted = Math.min(wanted, t.radius * p.mod.area);
       }
       if (nearest > wanted * 0.9 + 8 && nearest < 220) {
         let ex = 0, ey = 0, ed = 1e9;

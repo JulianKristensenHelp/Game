@@ -3,9 +3,9 @@
 import { CONFIG, STAT_LABEL } from './config.js';
 import { mmss, formatNumber } from './utils.js';
 import { multText } from './score.js';
-import { weaponName, weaponStats } from './weapons.js';
+import { weaponName, weaponStats, mouseSize, mouseInnerRing } from './weapons.js';
 import { iconElement, weaponIconId } from './icons.js';
-import { statValue, weaponLevel } from './upgrades.js';
+import { statValue, weaponLevel, passiveMax } from './upgrades.js';
 
 /** @returns {HTMLElement} */
 export const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -221,11 +221,14 @@ export function drawStatSheet(s, holderId = 'levelStats') {
       const label = STAT_LABEL[stat]?.[0] ?? stat;
       let v = t[stat];
       if (stat === 'interval' || stat === 'pause' || stat === 'charge') v *= m.cd;
-      else if (['radius', 'splash', 'track', 'range', 'reach', 'lengthPx', 'width', 'pulseRadius'].includes(stat)) v *= m.area;
+      // (the mice's track is fixed and never scaled, Endringsprompt 12; their size is, up to its cap)
+      else if (stat === 'size' && w.id === 'mouse') v = mouseSize(t, m.area);
+      else if (['radius', 'splash', 'range', 'reach', 'lengthPx', 'width', 'pulseRadius'].includes(stat)) v *= m.area;
       else if (stat === 'duration' || stat === 'life') v *= m.duration;
       add(stat === 'count' || stat === 'perThrow' ? CONFIG.weapons[w.id].countName ?? label : label, statValue(stat, v));
     }
     if (t.back) add('bakover', 'ja');
+    if (w.id === 'mouse') add('indre ring', mouseInnerRing(w) ? 'ja' : `fra nivå ${CONFIG.weapons.mouse.innerLevel}`);
     box.append(list);
     const fx = Object.entries(w.fx).filter(([, n]) => n > 0);
     if (fx.length > 0) {
@@ -250,7 +253,7 @@ export function drawBuild(s) {
   }
   for (const pa of p.passives) {
     const chip = make('span', 'chip');
-    chip.append(iconElement(pa.id), make('span', '', `${CONFIG.passives[pa.id].name} ${pa.level}/${G.passiveLevel}`));
+    chip.append(iconElement(pa.id), make('span', '', `${CONFIG.passives[pa.id].name} ${pa.level}/${passiveMax(pa.id)}`));
     build.append(chip);
   }
   build.append(make('span', 'muted small', `${p.weapons.length}/${G.weapons} hjelpemidler · ${p.passives.length}/${G.passives} passive`));
@@ -283,15 +286,22 @@ export function drawLeaderboard(holder, data, ownName) {
   const makeRow = (r) => {
     const tr = make('tr', me && r.name.toLowerCase() === me ? 'me' : '');
     const name = make('td', 'name');
+    // Endringsprompt 12: icon, the player's name, then the character's name in parentheses (smaller and fainter).
+    // Only the player's name is shortened with «…» when space runs out (see .nameCell in style.css).
+    const cell = make('div', 'nameCell');
     const ki = characterIndex(r.character);
-    if (ki >= 0) name.append(figureElement(ki, 32, r.skin ?? 0));
-    name.append(document.createTextNode(r.name));
+    if (ki >= 0) cell.append(figureElement(ki, 32, r.skin ?? 0));
+    const player = make('span', 'playerName', r.name);
+    player.title = r.name;
+    cell.append(player);
+    if (ki >= 0) cell.append(make('span', 'characterName', `(${CONFIG.characters[ki].name})`));
     if (r.fired) {
       // a small moving box: this round ended with the sack
       const ic = iconElement('fired', 'icon firedIcon');
       ic.title = 'Fikk sparken';
-      name.append(ic);
+      cell.append(ic);
     }
+    name.append(cell);
     tr.append(make('td', '', r.spot + '.'), name, make('td', 'right', formatNumber(r.score)), make('td', 'right', mmss(r.time)));
     tr.title = `${r.helped} hjulpne advokater · høyeste multiplikator ${multText(r.maxMult)}`;
     return tr;

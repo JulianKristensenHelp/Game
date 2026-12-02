@@ -124,7 +124,7 @@ Every weapon goes from level 1 to 9 (one level per card). At level 9, with its p
 | Nettverkssertifisering | v6 (other developer) | +15 % hjelp fra kjedevåpen: Passord-reset og Fjernstyring. | – |
 | Åpent landskap | v6 (other developer) | +15 % hjelp fra områdevåpen: Skru av og på, Trådløse mus, HDMI-kabelen og Oppdateringsstrålen. | – |
 | Sommervikar | v6 (other developer) | +15 % hjelp fra hjelperne: Skytsengelen, Livvakten og Støydempende headset. | – |
-| Sikkerhetskopi | v6.1 (other developer) | Overlever ett dødelig treff per vakt (maks 3) og får halv energi tilbake. | – |
+| Sikkerhetskopi | v6.1 (other developer) | Overlever ett dødelig treff per vakt per nivå (maks nivå 3) og får halv energi tilbake. Max level 3 since Endringsprompt 12. | – |
 | Takknemlige advokater | v6.1 (other developer) | +0,04 energi for hver advokat du hjelper. | – |
 | Post-it-blokk | v6.1 (other developer) | Lappene gir full erfaring og full poengverdi i 2 sekunder lenger. | – |
 | Bonusordning | v6.1 (other developer) | +10 % poeng fra lapper, hastesaker og bosser. | – |

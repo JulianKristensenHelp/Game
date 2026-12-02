@@ -75,7 +75,9 @@ Etter «Start vakt» velger spilleren først én av fire karakterer fra IT-avdel
 fire skins (se «Skins» under). Valget huskes til neste gang og vises:
 - som et lite portrett ved energibaren;
 - på slutt-skjermen;
-- som en liten figur ved navnet på topplisten.
+- som en liten figur ved navnet på topplisten, med karakterens navn i parentes etter spillerens navn i litt mindre og
+  svakere skrift, for eksempel «Kari Nordmann (Jin)» (endringsprompt 12). Blir det trangt, forkortes spillerens navn
+  med «…», aldri karakternavnet. Det gjelder topplisten på startskjermen og på slutt-skjermen.
 
 Karakter og skin lagres med hvert innslag. Topplisten er felles for alle karakterene.
 
@@ -189,8 +191,8 @@ hjelp fra alt i 3 sekunder), Eskalering (+15 % hjelp mot partnere og bosser) og 
 få, står i `effects` på våpenet.
 
 **Flere regler per våpen (versjon 6.1):** Skru av og på kan få større dytt (kombinasjonen), Passord-reset raskere
-hopp, HDMI-kabelen bredere bue, Fjernstyring lengre rekkevidde, Trådløse mus og Ctrl+Alt+Del kortere pause per
-advokat, Oppdateringsstrålen tettere takt, Teams-varsel skarpere styring og Skytsengelen kortere tid mellom papirarkene.
+hopp, HDMI-kabelen bredere bue, Fjernstyring lengre rekkevidde, Ctrl+Alt+Del kortere pause per
+advokat (Trådløse mus har egne regler fra endringsprompt 12, se under), Oppdateringsstrålen tettere takt, Teams-varsel skarpere styring og Skytsengelen kortere tid mellom papirarkene.
 (Med `equalOdds: false` kommer hjelp-kort 2,5 ganger så ofte som andre regler på et våpen, og antall-kort 1,5
 ganger, se `CONFIG.upgrades.weight`.)
 
@@ -224,6 +226,28 @@ eller endret i versjon 3–7.2:
 
 Tallene står i CONFIG.weapons. «Dobbel skjerm» bruker en egen tilfeldighetsstrøm, så samme valg gir samme runde
 for alle. Skytsengelen har et fast tak på antall mini-printere samtidig (maks 12), likt for alle.
+
+### Trådløse mus (endringsprompt 12)
+
+Musene går i en **fast bane 30 piksler fra spilleren** (`track`). Ingen oppgradering og ingen passiv flytter den,
+heller ikke Ekstra RAM. Før kunne banen bli større, og da ble hullet mellom spilleren og banen så stort at advokatene
+gikk rett gjennom. Kortene for Trådløse mus kan nå bare være:
+- **antall mus** (maks 12 per ring);
+- **rotasjonsfart**;
+- **hjelp**;
+- **musestørrelse**: større treffområde per mus (maks 12 px fra kort, og aldri over 13 px med Ekstra RAM, `maxSize`).
+  En mus som er større enn utgangspunktet, viser treffområdet som en svak sirkel.
+
+Hvor mye hvert kort gir, følger sjeldenheten akkurat som for de andre våpnene. Avstand og «pause per advokat» kan ikke
+lenger trekkes.
+
+**Indre ring:** når Trådløse mus når nivå 5, får våpenet en ekstra ring med mus 17 piksler fra spilleren
+(`innerTrack`) som går motsatt vei. Den kommer i tillegg til kortet du velger på det nivået (kortet sier
+«På kjøpet: …») og er lik uansett sjeldenhet. Antall, fart, hjelp og størrelse gjelder for begge ringene. En advokat
+kan få hjelp av musene høyst hvert 0,4. sekund (`hitPause`), uansett hvilken ring som treffer.
+
+**Musematta** (nivå 9 + Nye batterier) har alltid begge ringene i fast avstand, 8 mus i hver, større mus og høy fart,
+så musene danner nesten en sammenhengende vegg. Tallene står i `CONFIG.weapons.mouse`.
 
 ### Skytsengelens mini-printere (endringsprompt 4)
 
@@ -283,9 +307,13 @@ også om en vanlig kombinasjon tilbys samtidig. The Matrix tar ikke flere kort. 
   Klikk eller en tast hopper over. Med reduserte blinkeffekter er regnet roligere og uten flimring.
 - Engelen kaster grønne mini-printere og livvakten lager grønne brannmurer, sterkere enn før. Alle tre står rundt
   deg i svarte frakker og solbriller.
-- **Kode-regn:** hvert 12. sekund faller grønne tegn over skjermen i 3 sekunder og hjelper alle advokater på
-  skjermen litt. Samtidig er det **bullet time**: alle advokater, bosser og fiendeprosjektiler går 50 % saktere, mens
+- **Kode-regn:** hvert 9. sekund faller grønne tegn over skjermen i 4 sekunder og hjelper alle advokater på
+  skjermen litt (endringsprompt 12, var hvert 12. sekund i 3 sekunder). Samtidig er det **bullet time**: alle advokater, bosser og fiendeprosjektiler går 50 % saktere, mens
   du beveger deg som normalt. Bossenes nedtelling går som vanlig.
+- **Sterkere fra endringsprompt 12**, som belønning for den vanskeligste kombinasjonen: mini-printerne og
+  brannmurene gir ca. 35 % mer hjelp (54 og 15 per treff), engelen kaster én mini-printer mer per kast (4, maks 8
+  samtidig), og livvakten har én brannmur mer samtidig (3, tak 4). Kode-regnet hjelper litt mer (24 per takt).
+  Bullet time er fortsatt 50 %: spilleren blir ikke usårbar.
 - The Matrix vises på oppslagstavla med egen grønn ramme når den er låst opp, og på slutt-skjermen.
 
 Navnet «The Matrix» og den grønne kode-regn-stilen er brukt, men ikke filmens logo, skrifttype, figurer eller
@@ -294,6 +322,8 @@ bilder: tegnene er spillets egen pikselfont. Tallene står i `CONFIG.weapons.mat
 ### Nivå 9 og kombinasjon som nivå 10
 
 Fra endringsprompt 6 har alle våpen maks nivå 9 og alle passive maks nivå 5, også de som kom i versjon 5–6.1.
+Unntak fra endringsprompt 12: en passiv kan ha et lavere eget tak (maxLevel) når effekten slutter å stable før nivå 5.
+I dag gjelder det bare Sikkerhetskopi (maks nivå 3).
 Kombinasjonen er nivå 10. Hvorfor taket var borte i 6–7.1, står i ENDRINGSLOGG.md.
 
 ### Helsekjeks
@@ -306,9 +336,9 @@ kartet er uendret og fortsatt den viktigste kilden til energi.
 
 ### Gjenstandene (versjon 6.1)
 
-| Passiv | Per nivå (maks 5) |
+| Passiv | Per nivå (maks 5, Sikkerhetskopi maks 3) |
 | --- | --- |
-| Sikkerhetskopi | Overlever ett dødelig treff per vakt (maks 3), får halv energi tilbake og 2 sekunder usårbarhet |
+| Sikkerhetskopi | Overlever ett dødelig treff per vakt per nivå, får halv energi tilbake og 2 sekunder usårbarhet. **Maks nivå 3** (endringsprompt 12): nivå 4 og 5 ga ingenting, så den tilbys ikke etter nivå 3, og kortet og statistikken viser «3 av 3» |
 | Takknemlige advokater | +0,04 energi for hver advokat du hjelper |
 | Post-it-blokk | Lappene gir full erfaring og full poengverdi i 2 sekunder lenger (endringsprompt 5–6, var: ligger 2 sekunder lenger) |
 | Bonusordning | +10 % poeng fra lapper, hastesaker og bosser |
@@ -326,7 +356,7 @@ Livvakten, The Matrix, Støydempende headset). Fire passive gir +15 % hjelp per 
 
 ### De seks nye passive (versjon 5)
 
-| Passiv | Per nivå (maks 5) |
+| Passiv | Per nivå (maks 5, Sikkerhetskopi maks 3) |
 | --- | --- |
 | Kaffemaskin | +5 % kritisk sjanse. Et kritisk treff gir 1,5 × hjelp (gult tall) |
 | Mekanisk tastatur | +25 % hjelp fra kritiske treff |
