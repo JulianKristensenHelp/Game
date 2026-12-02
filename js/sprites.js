@@ -2,6 +2,7 @@
 // All sprites except the figures: objects, office decor, floors, effects and arrows.
 // Drawn once as color-indexed grids and cached as canvases. No external images.
 import { Raster, hex, toCanvas, makeCanvas, ctx2d } from './pixel.js';
+import { CONFIG } from './config.js';
 
 /** Common palette for decor and effects. */
 const COLORS = [
@@ -1079,35 +1080,75 @@ function makeFloors() {
 
 // ---------- Rings, splashes and other effects (cached per size) ----------
 
-/** @type {Map<string, Sprite>} */
+/**
+ * The ring cache. The key is one number (no string is built per call), and the cache has a budget in pixels rather
+ * than a number of entries: when it is full the oldest rings that have not been used lately are dropped one by one,
+ * so there is never a moment where everything has to be made again at once.
+ * @type {Map<number, Sprite & {px: number, used: number}>}
+ */
 const ringCache = new Map();
+/** Each color gets a small number the first time it is used (part of the key). @type {Map<string, number>} */
+const ringColors = new Map();
+let ringPixels = 0;
+/** Counts calls to ring(): a ring's «used» stamp says how recently it was asked for. */
+let ringClock = 0;
+/** A ring asked for within this many calls is in use and is kept when the cache is trimmed. */
+const RING_RECENT = 4000;
+
+/** Drops the oldest rings that are not in use until the cache is back under its budget. */
+function trimRings() {
+  const target = CONFIG.quality.ringCachePixels * 0.8;
+  // (one pass over the rings that are there now; the ones still in use are moved to the back of the line)
+  let left = ringCache.size;
+  for (const [key, s] of ringCache) {
+    if (left-- <= 0 || ringPixels <= target) break;
+    ringCache.delete(key);
+    if (ringClock - s.used < RING_RECENT) ringCache.set(key, s);
+    else ringPixels -= s.px;
+  }
+}
 
 /**
- * Pixel ring with optional transparent fill (made once per radius and color).
+ * Pixel ring with optional transparent fill (made once per radius and color). Callers with a radius that changes
+ * every frame should round it to even numbers first (see the renderer), so an animation needs half as many rings.
  * @param {number} radius
  * @param {string} color "#rrggbb"
- * @param {number} thickness
+ * @param {number} thickness 1–7
  * @param {number} fill alpha 0–1 for the inside (0 = none)
- * @param {number} dot 0 = full ring, otherwise dotted
+ * @param {number} dot 0 = full ring, otherwise dotted (1–7)
  */
 export function ring(radius, color, thickness = 1, fill = 0, dot = 0) {
-  radius = Math.max(2, Math.round(radius));
-  const key = `${radius}|${color}|${thickness}|${fill}|${dot}`;
+  radius = Math.max(2, Math.min(1023, Math.round(radius)));
+  let ci = ringColors.get(color);
+  if (ci === undefined) {
+    ci = ringColors.size;
+    ringColors.set(color, ci);
+  }
+  const key = (((ci * 1024 + radius) * 8 + thickness) * 8 + dot) * 128 + Math.round(fill * 100);
+  ringClock++;
   let s = ringCache.get(key);
-  if (s) return s;
+  if (s) {
+    s.used = ringClock;
+    return s;
+  }
   const d = radius * 2 + 2;
   const c = makeCanvas(d, d);
   const ctx = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   const frame = ctx.createImageData(d, d);
   const [r, g, b] = hex(color);
   const center = d / 2;
+  // Squared distances (no square root per pixel); the angle is only needed for the pixels of a dotted ring
+  const outer2 = radius * radius, inner = radius - thickness, inner2 = inner > 0 ? inner * inner : -1;
+  const fillA = fill > 0 ? Math.round(fill * 255) : 0;
   for (let y = 0; y < d; y++) for (let x = 0; x < d; x++) {
-    const dist = Math.hypot(x + 0.5 - center, y + 0.5 - center);
-    let a = 0;
-    if (dist <= radius && dist > radius - thickness) {
+    const dx = x + 0.5 - center, dy = y + 0.5 - center;
+    const dist2 = dx * dx + dy * dy;
+    if (dist2 > outer2) continue;
+    let a = fillA;
+    if (dist2 > inner2) {
       a = 255;
       if (dot && Math.floor((Math.atan2(y - center, x - center) + Math.PI) * radius / dot) % 2) a = 0;
-    } else if (dist <= radius - thickness && fill > 0) a = Math.round(fill * 255);
+    }
     if (!a) continue;
     const i = (y * d + x) * 4;
     frame.data[i] = r;
@@ -1116,9 +1157,10 @@ export function ring(radius, color, thickness = 1, fill = 0, dot = 0) {
     frame.data[i + 3] = a;
   }
   ctx.putImageData(frame, 0, 0);
-  s = { canvas: c, w: d, h: d, ax: d / 2, ay: d / 2 };
-  if (ringCache.size > 800) ringCache.clear();
+  s = { canvas: c, w: d, h: d, ax: d / 2, ay: d / 2, px: d * d, used: ringClock };
   ringCache.set(key, s);
+  ringPixels += s.px;
+  if (ringPixels > CONFIG.quality.ringCachePixels) trimRings();
   return s;
 }
 

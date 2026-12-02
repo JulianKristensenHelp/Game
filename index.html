@@ -12,8 +12,8 @@
 <body>
   <!-- The game world: 640 × 360 logical pixels, scaled up with crisp pixels -->
   <canvas id="game" aria-label="Spillområde"></canvas>
-  <!-- HUD in full screen resolution on top of the game -->
-  <canvas id="hud" aria-hidden="true"></canvas>
+  <!-- HUD in full screen resolution on top of the game: js/hud.js fills this with several small canvases -->
+  <div id="hud" aria-hidden="true"></div>
   <!-- The Matrix: the short animation when the combination is chosen (the game is paused; click or a key skips it) -->
   <canvas id="matrixFx" width="640" height="360" aria-label="The Matrix – klikk eller trykk en tast for å hoppe over" hidden></canvas>
   <canvas id="jumpscare" width="640" height="360" aria-label="Du har fått sparken – klikk eller trykk en tast for å gå videre" hidden></canvas>

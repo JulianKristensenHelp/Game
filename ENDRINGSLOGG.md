@@ -1,5 +1,51 @@
 # Endringslogg
 
+## Versjon 7.8 – 2. desember 2026 (ytelse på kontor-PC uten grafikkort)
+
+Bygget på versjon 7.7. Bare tegningen er endret. Balansen og oppførselen i spillet er uendret: simulatoren gir de
+samme rundene, og determinismen holder fortsatt.
+
+### Rettet
+- **Automatisk kvalitet falt alltid til «lav».** Grensen var 16,5 ms per bilde, men en vanlig 60 Hz-skjerm gir et
+  bilde hvert 16,7 ms. Hvert eneste bilde telte derfor som tregt, og etter et par sekunder forsvant trefftall,
+  snakkebobler og frustrasjonsbarer for godt. Nå vurderes en glattet bildetid mot 21 ms (`CONFIG.quality.limitMs` og
+  `smoothing`), som går klar av både 60 Hz- og 50 Hz-skjermer.
+
+### Raskere tegning
+- **HUD-en er delt i små lerreter** i stedet for ett på størrelse med vinduet: topplinja, boss- eller
+  punkt-klokka, ikonraden, minikartet, et overlegg (banner, boss-introduksjon, «DU HAR FÅTT SPARKEN!») som er skjult
+  når det ikke har noe å vise, og en liten styrespak for berøring. Hver del tegnes bare når tallene dens endrer seg.
+  Uten grafikkort må nettleseren blande hvert lag piksel for piksel hvert bilde, så små lag er billige lag.
+- **Spill-lerretet og kartet er ugjennomsiktige**, så nettleseren kan kopiere dem i stedet for å blande dem.
+- **Advokatene tegnes med én kopi i stedet for to:** skyggen er lagt inn i figurarkene. Advokater på vei ut og
+  venninnene i positur får fortsatt egen skygge, så de ser ut som før.
+- **Tekst i spillverdenen er ferdigtegnede merkelapper:** «Oppdaterer… 47 %», boss-nedtellingen, «PAPIRSTOPP!»,
+  «Vi ringer deg tilbake …», «Sakte …» og teksten ved pilene.
+- **Småfirkant-effektene tegnes samlet:** HDMI-kabelen, oppdateringsstrålen, framdriftsringen på punktet,
+  ladingen på headsettet, fiskesnøret, varsellinjene til Johan og Anonymous og gulvbåndet under brannmuren.
+- **Kode-regnet** tegner én ferdig kolonne i stedet for seks tegn med hver sin gjennomsiktighet.
+- **Ring-mellomlageret** tømmes aldri helt lenger (det ga hakk). Det har et tak i piksler
+  (`CONFIG.quality.ringCachePixels`) og kaster de eldste ubrukte ringene én om gangen. Ringer som vokser, bruker
+  bare partallsradier.
+- **Ingenting tegnes på nytt når bildet står stille:** pause, nivåopp, pakke, innstillinger og sluttskjerm.
+  Startskjermens kamerapanorering går i 30 bilder i sekundet (`CONFIG.display.startPanFps`).
+- **Nytt siste kvalitetstrinn, «lav, 30 FPS»:** en maskin som ikke klarer 60, får et jevnt bilde i 30 i stedet for
+  et ujevnt i 35–45. Spillogikken går fortsatt i 60 steg i sekundet.
+
+### Målt
+- Hodeløs Chrome uten grafikkort (`--disable-gpu`), 1920 × 1080, stresstesten med fast rundeseed, på
+  utviklermaskinen (ikke på en kontor-PC):
+
+  | Scenario | Før | Etter | Spart per bilde |
+  |---|---|---|---|
+  | `kombo1` (kabel, puls, toner, nøkler) | 138 FPS | 157 FPS | 0,9 ms |
+  | `kombo2` (stråle, mus, Ctrl+Alt+Del, fjernstyring) | 139 FPS | 196 FPS | 2,1 ms |
+  | `main` (The Matrix og Anonymous) | 143 FPS | 175 FPS | 1,3 ms |
+
+- HUD-delingen og de ugjennomsiktige lerretene alene ga 0,4–0,6 ms. Det er mindre enn planen anslo (2,5–5,5 ms).
+  Resten kommer fra færre tegnekall.
+- Simulatoren er grønn: deterministisk, og et annet utseende gir nøyaktig samme runde.
+
 ## Versjon 7.7 – 1. desember 2026 (endringsprompt 11: introvideo)
 
 Bygget på versjon 7.6.1. Balansen og oppførselen i spillet er uendret: simulatoren gir de samme rundene, og

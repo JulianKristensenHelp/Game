@@ -28,7 +28,7 @@ const F = CONFIG.film;
  * @property {any} sound
  * @property {any} settings
  * @property {HTMLCanvasElement} gameCanvas
- * @property {HTMLCanvasElement} hudCanvas
+ * @property {HTMLElement} hudCanvas
  * @property {(ms: number) => void} frame one frame of main.js's loop (logic + drawing)
  * @property {() => void} startShift
  * @property {() => void} showCharacterSelect

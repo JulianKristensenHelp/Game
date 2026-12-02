@@ -153,9 +153,13 @@ export function makeCanvas(w, h) {
   return c;
 }
 
-/** 2D context without smoothing (sharp pixels). */
-export function ctx2d(canvas) {
-  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+/**
+ * 2D context without smoothing (sharp pixels). opaque = true makes a context with no alpha channel, for canvases
+ * that are always fully covered (the game canvas, the map): the browser can then copy them instead of blending them,
+ * which matters when there is no GPU. The option only takes effect the first time a canvas's context is made.
+ */
+export function ctx2d(canvas, opaque = false) {
+  const ctx = /** @type {CanvasRenderingContext2D} */ (opaque ? canvas.getContext('2d', { alpha: false }) : canvas.getContext('2d'));
   ctx.imageSmoothingEnabled = false;
   return ctx;
 }

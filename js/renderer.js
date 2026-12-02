@@ -21,6 +21,14 @@ const KB = CONFIG.map.width, KH = CONFIG.map.height;
 const SHADOW = { junior: 'small', printer: 'medium', senior: 'large', urgent: 'large', boss: 'boss', sender: 'small', friend: 'medium' };
 /** Characters for the code rain (drawn with the game's own pixel font – digits and capitals). */
 const CODE_CHARS = '0123456789ABCDEFHKMNPRTXZ';
+/** Glyphs in one code-rain column (the head and its trail). */
+const RAIN_GLYPHS = 6;
+
+/**
+ * A radius that changes every frame (pulses, flashes) is rounded to an even number before it is looked up in the ring
+ * cache, so an animation needs half as many cached rings. One pixel either way is not visible in a ring that moves.
+ */
+const even = (r) => Math.round(r / 2) * 2;
 
 /** Sort function (created once, so sorting produces no garbage). */
 const afterY = (a, b) => a.y - b.y;
@@ -34,13 +42,17 @@ export class Renderer {
     this.canvas = canvas;
     canvas.width = VB;
     canvas.height = VH;
-    this.ctx = ctx2d(canvas);
+    // No alpha channel: the map covers every pixel each frame, so the browser can copy the canvas instead of blending it
+    this.ctx = ctx2d(canvas, true);
     this.settings = settings;
     this.spr = makeSprites();
     this.fig = new Figures();
+    // The ordinary lawyers get their floor shadow baked into their sheets (one copy per lawyer instead of two).
+    // The bosses keep a separate shadow: they have poses and are few.
+    for (const type of Object.keys(SHADOW)) if (type !== 'boss') this.fig.shadows[type] = this.spr.item.shadows[SHADOW[type]];
     this.font = new BitmapFont();
     this.map = this.makeMap();
-    /** 0 = full quality, 1 = medium, 2 = low (set by main.js based on time per frame). */
+    /** 0 = full quality, 1 = medium, 2 = low, 3 = low and drawn at half rate (set by main.js based on time per frame). */
     this.quality = 0;
     /** Decoration only (speech bubbles) – does not affect the game. */
     this.rng = new Rng('pynt');
@@ -73,8 +85,12 @@ export class Renderer {
     this.barY = new Float32Array(512);
     this.barW = new Float32Array(512);
     this.barF = new Float32Array(512);
-    /** @type {Map<string, HTMLCanvasElement>} */
+    /** Small outlined labels, by color and then by text (no string is built to look one up). @type {Map<string, Map<string, HTMLCanvasElement>>} */
     this.labelCache = new Map();
+    /** «Oppdaterer… 47 %» for each whole percent, made the first time it is shown. @type {(HTMLCanvasElement | undefined)[]} */
+    this.beamLabels = [];
+    /** The countdown over the boss: the label for the second and color shown last (it changes once a second). */
+    this.bossTime = { sec: -1, color: '', canvas: /** @type {HTMLCanvasElement | null} */ (null) };
     /** Shopkeeperen's position (looks only: he follows the player with a little delay). */
     this.shopX = 0;
     this.shopY = 0;
@@ -84,15 +100,23 @@ export class Renderer {
     this.codeSheet = null;
   }
 
-  /** One sheet with every code-rain glyph in two greens (bright head, dimmer trail), 6 px per cell. Made once. */
-  codeGlyphs() {
+  /**
+   * One sheet of ready-made code-rain columns, 6 px wide each: strip no. b holds the six glyphs a column shows when its
+   * head is glyph no. b (bright head at the bottom, a dimmer trail above it with the fade already in the pixels). A
+   * column is then one copy instead of six, each with its own transparency. Made once.
+   */
+  codeStrips() {
     if (this.codeSheet) return this.codeSheet;
-    const c = makeCanvas(CODE_CHARS.length * 6, (FONT_H + 1) * 2);
+    const N = CODE_CHARS.length;
+    const c = makeCanvas(N * 6, (FONT_H + 1) * RAIN_GLYPHS);
     const ctx = ctx2d(c);
-    for (let i = 0; i < CODE_CHARS.length; i++) {
-      this.font.draw(ctx, CODE_CHARS[i], i * 6, 0, '#c8ffd4');
-      this.font.draw(ctx, CODE_CHARS[i], i * 6, FONT_H + 1, '#2fd06a');
+    for (let b = 0; b < N; b++) {
+      for (let k = 0; k < RAIN_GLYPHS; k++) {
+        ctx.globalAlpha = 1 - k / RAIN_GLYPHS;
+        this.font.draw(ctx, CODE_CHARS[(b + k * 13) % N], b * 6, (RAIN_GLYPHS - 1 - k) * (FONT_H + 1), k === 0 ? '#c8ffd4' : '#2fd06a');
+      }
     }
+    ctx.globalAlpha = 1;
     this.codeSheet = c;
     return c;
   }
@@ -101,7 +125,8 @@ export class Renderer {
 
   makeMap() {
     const c = makeCanvas(KB, KH);
-    const ctx = ctx2d(c);
+    // No alpha channel: the floor covers the whole map, and an opaque source makes the full-screen blit a plain copy
+    const ctx = ctx2d(c, true);
     const g = this.spr.floor;
     // Floor per zone
     for (const s of ZONES) {
@@ -347,17 +372,21 @@ export class Renderer {
         drawSprite(ctx, item.urgentGlow, e.x, e.y - 4);
         ctx.globalAlpha = 1;
       }
-      const sk = shadows[SHADOW[e.type]];
-      drawSprite(ctx, sk, e.x, e.y + sheet.h - sheet.ay - 3);
+      // The shadow is part of the sheet (one copy per lawyer). Only the few that need it get a separate shadow:
+      // lawyers on their way out (they are faded, the shadow is not) and Frida's friends in a pose.
+      const posing = e.type === 'friend' && e.pose >= 0;
+      const baked = e.leaving || posing ? null : sheet.shadowed;
+      if (!baked) drawSprite(ctx, shadows[SHADOW[e.type]], e.x, e.y + sheet.h - sheet.ay - 3);
       if (e.leaving) ctx.globalAlpha = 0.6;
-      if (e.type === 'friend' && e.pose >= 0) {
+      if (posing) {
         // Frida's friends raise their phones before they forward the scam emails
         const ps = this.fig.poses('friend', e.variant);
         const pf = e.pose + (e.direction < 0 ? POSE.count : 0);
         ctx.drawImage(ps.canvas, pf * ps.w, e.blink > 0 ? ps.h : 0, ps.w, ps.h, Math.round(e.x - ps.ax), Math.round(e.y - ps.ay), ps.w, ps.h);
       } else {
         const frame = (Math.floor(now * 8 + e.uid * 0.37) & 3) + (e.blink > 0 ? TILE.blink : 0) + (e.direction < 0 ? TILE.left : 0);
-        ctx.drawImage(sheet.canvas, frame * sheet.w, sheet.sy, sheet.w, sheet.h, Math.round(e.x - sheet.ax), Math.round(e.y - sheet.ay), sheet.w, sheet.h);
+        if (baked) ctx.drawImage(baked.canvas, frame * sheet.w, baked.sy, sheet.w, baked.h, Math.round(e.x - sheet.ax), Math.round(e.y - sheet.ay), sheet.w, baked.h);
+        else ctx.drawImage(sheet.canvas, frame * sheet.w, sheet.sy, sheet.w, sheet.h, Math.round(e.x - sheet.ax), Math.round(e.y - sheet.ay), sheet.w, sheet.h);
       }
       ctx.globalAlpha = 1;
       if (e.elite) drawSprite(ctx, item.crown, e.x, e.y - sheet.ay);
@@ -405,7 +434,9 @@ export class Renderer {
         if (b && b.active) {
           ctx.fillStyle = '#e8eef4';
           const sx = b.x + b.direction * 14, sy = b.y - 30, d = Math.hypot(q.x - sx, q.y - sy);
-          for (let t = 0; t < d; t += 3) ctx.fillRect(Math.round(sx + ((q.x - sx) * t) / d), Math.round(sy + ((q.y - sy) * t) / d), 1, 1);
+          ctx.beginPath();
+          for (let t = 0; t < d; t += 3) ctx.rect(Math.round(sx + ((q.x - sx) * t) / d), Math.round(sy + ((q.y - sy) * t) / d), 1, 1);
+          ctx.fill();
         }
         drawSprite(ctx, red ? RT.fishHook : item.fishHook, q.x, q.y);
         continue;
@@ -471,7 +502,10 @@ export class Renderer {
     const fraction = Math.min(1, a.progress / C.holdTime);
     ctx.fillStyle = a.draining ? '#ff7a3a' : '#fff6c8';
     const r = R - 5;
-    for (let t = 0; t < fraction * TAU; t += 0.07) ctx.fillRect(Math.round(a.x + Math.sin(t) * r) - 1, Math.round(a.y - Math.cos(t) * r) - 1, 2, 2);
+    // (all the dots as one path and one fill: far fewer drawing calls than a rectangle per dot)
+    ctx.beginPath();
+    for (let t = 0; t < fraction * TAU; t += 0.07) ctx.rect(Math.round(a.x + Math.sin(t) * r) - 1, Math.round(a.y - Math.cos(t) * r) - 1, 2, 2);
+    ctx.fill();
   }
 
   /** The event's 16 × 16 icon as a sprite (for the arrow at the screen edge), made once. */
@@ -542,10 +576,10 @@ export class Renderer {
         ctx.globalAlpha = 1 - f * 0.8;
         if (e.b) {
           // Full restart: double ring in teal and gold
-          drawSprite(ctx, ring(r, '#5eead4', 3, this.quality < 2 ? 0.12 : 0), x, y);
-          drawSprite(ctx, ring(r * 0.75, '#f5cf3a', 1), x, y);
+          drawSprite(ctx, ring(even(r), '#5eead4', 3, this.quality < 2 ? 0.12 : 0), x, y);
+          drawSprite(ctx, ring(even(r * 0.75), '#f5cf3a', 1), x, y);
         } else {
-          drawSprite(ctx, ring(r, '#14b8a6', 2, this.quality < 2 ? 0.14 : 0), x, y);
+          drawSprite(ctx, ring(even(r), '#14b8a6', 2, this.quality < 2 ? 0.14 : 0), x, y);
         }
         drawSprite(ctx, this.spr.item.power, x, y - r);
         ctx.globalAlpha = 1;
@@ -558,7 +592,7 @@ export class Renderer {
       } else if (e.type === 'flash' && e.b === 3) {
         // Passord-reset (password reset) chain hits: a small golden spark
         ctx.globalAlpha = 1 - f;
-        drawSprite(ctx, ring(e.r * 0.6 + f * 5, '#f5cf3a', 1), x, y);
+        drawSprite(ctx, ring(even(e.r * 0.6 + f * 5), '#f5cf3a', 1), x, y);
         drawSprite(ctx, this.spr.item.glitter[0], x, y - 4);
         ctx.globalAlpha = 1;
       } else if (e.type === 'paperBurst') {
@@ -594,12 +628,12 @@ export class Renderer {
       } else if (e.type === 'flash' && e.b === 2) {
         // Teams alert hits: small purple ring
         ctx.globalAlpha = 1 - f;
-        drawSprite(ctx, ring(e.r + 2 + f * 6, '#c06bd8', 1), x, y);
+        drawSprite(ctx, ring(even(e.r + 2 + f * 6), '#c06bd8', 1), x, y);
         ctx.globalAlpha = 1;
       } else if (e.type === 'block') {
         // The headset blocked a hit: pulse around the player
         ctx.globalAlpha = 1 - f;
-        drawSprite(ctx, ring(e.r * (0.3 + 0.7 * f), e.b ? '#f5cf3a' : '#5eead4', 3, this.quality < 2 ? 0.15 : 0), x, y);
+        drawSprite(ctx, ring(even(e.r * (0.3 + 0.7 * f)), e.b ? '#f5cf3a' : '#5eead4', 3, this.quality < 2 ? 0.15 : 0), x, y);
         ctx.globalAlpha = 1;
       } else if (e.type === 'flash') {
         // Fjernstyring (remote control): beam from above (gold for Domene-admin)
@@ -609,7 +643,7 @@ export class Renderer {
         ctx.fillRect(Math.round(x) - 2, Math.round(y) - 160, 5, 160);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.round(x), Math.round(y) - 160, 1, 160);
-        drawSprite(ctx, ring(e.r + 3 + f * 6, e.b ? '#f5cf3a' : '#8fd3ff', 1), x, y);
+        drawSprite(ctx, ring(even(e.r + 3 + f * 6), e.b ? '#f5cf3a' : '#8fd3ff', 1), x, y);
         ctx.globalAlpha = 1;
       }
     }
@@ -623,11 +657,20 @@ export class Renderer {
       const from = type === 2 ? mid : mid - arc / 2;
       const sweep = arc * Math.min(1, f * 1.8);
       const step = Math.max(0.02, 1.6 / R);
-      ctx.globalAlpha = 1 - f * 0.6;
+      // The cable is hundreds of small squares. Each color is collected into one path and filled once, instead of one
+      // drawing call per square. The dark squares overlap about two deep along the arc, and used to be laid on one by
+      // one, so the path is filled with the transparency two layers gave.
+      const alpha = 1 - f * 0.6;
+      ctx.globalAlpha = 1 - (1 - alpha) * (1 - alpha);
       ctx.fillStyle = '#1d1626';
-      for (let a = from; a <= from + sweep; a += step) ctx.fillRect(Math.round(cx + Math.cos(a) * (R - 2)) - 1, Math.round(cy + Math.sin(a) * (R - 2)) - 1, 3, 3);
+      ctx.beginPath();
+      for (let a = from; a <= from + sweep; a += step) ctx.rect(Math.round(cx + Math.cos(a) * (R - 2)) - 1, Math.round(cy + Math.sin(a) * (R - 2)) - 1, 3, 3);
+      ctx.fill();
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = type === 2 ? '#f5cf3a' : '#6b7a8a';
-      for (let a = from; a <= from + sweep; a += step * 2) ctx.fillRect(Math.round(cx + Math.cos(a) * (R - 2)), Math.round(cy + Math.sin(a) * (R - 2)), 1, 1);
+      ctx.beginPath();
+      for (let a = from; a <= from + sweep; a += step * 2) ctx.rect(Math.round(cx + Math.cos(a) * (R - 2)), Math.round(cy + Math.sin(a) * (R - 2)), 1, 1);
+      ctx.fill();
       const end = from + sweep;
       ctx.fillStyle = '#f5cf3a';
       ctx.fillRect(Math.round(cx + Math.cos(end) * (R - 1)) - 2, Math.round(cy + Math.sin(end) * (R - 1)) - 2, 5, 5);
@@ -644,11 +687,19 @@ export class Renderer {
     const ctx = this.ctx;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     const b = Math.max(4, Math.round(B * 0.55));
-    ctx.globalAlpha = 0.85;
+    // The outline and the empty bar are each one path filled once (they were a square every third pixel, laid on one
+    // by one at 0.85, so every pixel was covered at least twice: the fill uses the transparency two layers gave).
+    // The filled part stays a square at a time: its two colors overlap in order, which is what makes the stripes.
+    ctx.globalAlpha = 1 - 0.15 * 0.15;
     ctx.fillStyle = '#1d1626';
-    for (let d = 8; d < L; d += 3) ctx.fillRect(Math.round(x + cos * d - b / 2 - 1), Math.round(y + sin * d - b / 2 - 1), b + 2, b + 2);
+    ctx.beginPath();
+    for (let d = 8; d < L; d += 3) ctx.rect(Math.round(x + cos * d - b / 2 - 1), Math.round(y + sin * d - b / 2 - 1), b + 2, b + 2);
+    ctx.fill();
     ctx.fillStyle = '#20302a';
-    for (let d = 8; d < L; d += 3) ctx.fillRect(Math.round(x + cos * d - b / 2), Math.round(y + sin * d - b / 2), b, b);
+    ctx.beginPath();
+    for (let d = 8; d < L; d += 3) ctx.rect(Math.round(x + cos * d - b / 2), Math.round(y + sin * d - b / 2), b, b);
+    ctx.fill();
+    ctx.globalAlpha = 0.85;
     const filled = 8 + (L - 8) * fraction;
     for (let d = 8, i = 0; d < filled; d += 3, i++) {
       ctx.fillStyle = (i >> 1) & 1 ? (evo ? '#f5cf3a' : '#2fd06a') : evo ? '#fff6c8' : '#9ff0bd';
@@ -656,12 +707,15 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
     if (this.quality < 2) {
-      const pct = Math.min(99, Math.floor(fraction * 100));
-      this.font.draw(ctx, 'Oppdaterer… ' + pct + ' %', x + cos * (L * 0.5), y + sin * (L * 0.5) - b - 10, '#ffffff', 1, '#1d1626', 'center');
+      // the label is made once per whole percent and then copied (outlined text is six passes per glyph)
+      const pct = Math.max(0, Math.min(99, Math.floor(fraction * 100)));
+      const c = this.beamLabels[pct] || (this.beamLabels[pct] = this.labelCanvas('Oppdaterer… ' + pct + ' %'));
+      this.drawLabel(c, x + cos * (L * 0.5), y + sin * (L * 0.5) - b - 10);
     }
   }
 
-  /** Wireless mice and projectiles. */  drawWeapons(s, now) {
+  /** Wireless mice and projectiles. */
+  drawWeapons(s, now) {
     const ctx = this.ctx;
     const p = s.player;
     const item = this.spr.item;
@@ -801,10 +855,12 @@ export class Renderer {
     // a faint band on the floor
     ctx.globalAlpha = 0.25 * fade;
     ctx.fillStyle = green ? '#2fd06a' : blue ? '#3aa0ff' : '#ff9f43';
+    ctx.beginPath();
     for (let k = 0; k <= n; k++) {
       const u = -L + (2 * L * k) / n;
-      ctx.fillRect(Math.round(pr.x - sin * u) - 3, Math.round(pr.y + cos * u) - 1, 7, 3);
+      ctx.rect(Math.round(pr.x - sin * u) - 3, Math.round(pr.y + cos * u) - 1, 7, 3);
     }
+    ctx.fill();
     ctx.globalAlpha = fade;
     for (let k = 0; k <= n; k++) {
       const u = -L + (2 * L * k) / n;
@@ -861,25 +917,25 @@ export class Renderer {
    */
   drawCodeRain(s, dt, kx, ky) {
     const ctx = this.ctx;
-    const sheet = this.codeGlyphs();
+    const sheet = this.codeStrips();
     const calm = this.settings.fewerFlashes;
-    const cols = this.quality === 2 ? 14 : this.quality === 1 ? 24 : this.rainCols.length;
+    const N = CODE_CHARS.length, stripH = (FONT_H + 1) * RAIN_GLYPHS;
+    const cols = this.quality >= 2 ? 14 : this.quality === 1 ? 24 : this.rainCols.length;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const fade = Math.min(1, s.rain / 0.5);
+    // one transparency for the whole rain: the fade along each column is already in the strips
+    ctx.globalAlpha = Math.min(1, s.rain / 0.5) * (calm ? 0.35 : 0.75);
     for (let i = 0; i < cols; i++) {
       const c = this.rainCols[i];
       c.y += c.v * dt;
       if (c.y > VH + 60) {
         c.y = -20 - this.rng.next() * 80;
-        c.c = this.rng.integer(CODE_CHARS.length);
+        c.c = this.rng.integer(N);
       }
-      for (let k = 0; k < 6; k++) {
-        const y = Math.round(c.y - k * (FONT_H + 1));
-        if (y < -FONT_H || y > VH) continue;
-        const g = (c.c * 7 + k * 13 + (calm ? 0 : Math.floor(c.y / 24) * 5)) % CODE_CHARS.length;
-        ctx.globalAlpha = fade * (calm ? 0.35 : 0.75) * (1 - k / 6);
-        ctx.drawImage(sheet, g * 6, k === 0 ? 0 : FONT_H + 1, 6, FONT_H + 1, c.x, y, 6, FONT_H + 1);
-      }
+      // the head is at c.y, the trail above it; the glyphs change as the column falls (not with reduced flashing)
+      const top = Math.round(c.y) - (RAIN_GLYPHS - 1) * (FONT_H + 1);
+      if (top > VH || top + stripH < 0) continue;
+      const b = (((c.c * 7 + (calm ? 0 : Math.floor(c.y / 24) * 5)) % N) + N) % N;
+      ctx.drawImage(sheet, b * 6, 0, 6, stripH, c.x, top, 6, stripH);
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, -kx, -ky);
@@ -909,9 +965,12 @@ export class Renderer {
         const fraction = 1 - w.cd / (t.charge * p.mod.cd);
         ctx.fillStyle = '#5eead4';
         const R = w.charges > 0 ? 22 : 17;
-        for (let a = 0; a < fraction * TAU; a += 0.12) ctx.fillRect(Math.round(p.x + Math.sin(a) * R), Math.round(p.y - 3 - Math.cos(a) * R), 1, 1);
+        ctx.beginPath();
+        for (let a = 0; a < fraction * TAU; a += 0.12) ctx.rect(Math.round(p.x + Math.sin(a) * R), Math.round(p.y - 3 - Math.cos(a) * R), 1, 1);
+        ctx.fill();
       }
-    }    if (p.kick > 0) {
+    }
+    if (p.kick > 0) {
       // Sugar rush: yellow ring and green sparks around the figure
       const a = Math.min(1, p.kick);
       ctx.globalAlpha = a;
@@ -938,7 +997,7 @@ export class Renderer {
       ctx.drawImage(sheet.canvas, (frame + TILE.blink) * sheet.w, sheet.sy, sheet.w, sheet.h, px, py, sheet.w, sheet.h);
       ctx.globalAlpha = 1;
     }
-    if (p.inPaper) this.font.draw(ctx, 'Sakte …', p.x, p.y - 30, '#ffffff', 1, '#1d1626', 'center');
+    if (p.inPaper) this.drawLabel(this.labelCanvas('Sakte …'), p.x, p.y - 30);
   }
 
   /** Effects above the figures: pixel cloud, score text and Ny PC flash. */
@@ -1044,14 +1103,33 @@ export class Renderer {
     for (let i = 0; i < k; i++) ctx.fillRect(this.barX[i], this.barY[i], Math.round(this.barW[i] * this.barF[i]), 2);
   }
 
-  /** Small white label with an outline, cached per text (used for the elite traits). */
-  labelCanvas(text) {
-    let c = this.labelCache.get(text);
+  /**
+   * Small label with an outline, cached per color and text. For the fixed texts drawn in the world (the elite traits,
+   * «PAPIRSTOPP!», «Sakte …», the arrows' labels): outlined text is six copies per glyph, a cached label is one copy.
+   */
+  labelCanvas(text, color = '#ffffff') {
+    let byText = this.labelCache.get(color);
+    if (!byText) {
+      byText = new Map();
+      this.labelCache.set(color, byText);
+    }
+    let c = byText.get(text);
     if (c) return c;
-    c = makeCanvas(textWidth(text) + 2, FONT_H + 2);
-    this.font.draw(ctx2d(c), text, 1, 1, '#ffffff', 1, '#1d1626');
-    this.labelCache.set(text, c);
+    c = this.makeLabel(text, color);
+    byText.set(text, c);
     return c;
+  }
+
+  /** A new outlined label (one pixel of room for the outline on every side). Not cached – see labelCanvas. */
+  makeLabel(text, color) {
+    const c = makeCanvas(textWidth(text) + 2, FONT_H + 2);
+    this.font.draw(ctx2d(c), text, 1, 1, color, 1, '#1d1626');
+    return c;
+  }
+
+  /** Draws a label centred on x with the text's top at y – the same pixels as font.draw(…, 'center') with an outline. */
+  drawLabel(c, x, y) {
+    this.ctx.drawImage(c, Math.round(x - Math.floor((c.width - 2) / 2)) - 1, Math.round(y) - 1);
   }
 
   /** Outlined digits 0–9 in one color, 8 pixels per cell (made once per color). */
@@ -1132,7 +1210,9 @@ export class Renderer {
       ctx.globalAlpha = fewerFlashes ? 0.6 : 0.4 + Math.abs(Math.sin(now * 12)) * 0.4;
       ctx.fillStyle = '#e5484d';
       const dx = e.aimX - e.x, dy = e.aimY - e.y, d = Math.hypot(dx, dy) || 1;
-      for (let t = 12; t < Math.min(d + 20, 300); t += 6) ctx.fillRect(Math.round(e.x + (dx / d) * t) - 1, Math.round(e.y + (dy / d) * t) - 1, 3, 3);
+      ctx.beginPath();
+      for (let t = 12; t < Math.min(d + 20, 300); t += 6) ctx.rect(Math.round(e.x + (dx / d) * t) - 1, Math.round(e.y + (dy / d) * t) - 1, 3, 3);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
     // Frida's «Klikk på lenken!»: a dashed line shows where the hook will fly
@@ -1140,12 +1220,15 @@ export class Renderer {
       ctx.globalAlpha = fewerFlashes ? 0.7 : 0.45 + Math.abs(Math.sin(now * 12)) * 0.4;
       const dx = e.aimX - e.x, dy = e.aimY - (e.y - 26), d = Math.hypot(dx, dy) || 1;
       const len = Math.min(CONFIG.bosses.frida.hook.range, 300);
-      for (let t = 14; t < len; t += 8) {
-        ctx.fillStyle = '#1d1626';
-        ctx.fillRect(Math.round(e.x + (dx / d) * t) - 2, Math.round(e.y - 26 + (dy / d) * t) - 2, 5, 5);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(e.x + (dx / d) * t) - 1, Math.round(e.y - 26 + (dy / d) * t) - 1, 3, 3);
-      }
+      // the dark squares as one path, then the white ones inside them as another (the dashes never touch each other)
+      ctx.fillStyle = '#1d1626';
+      ctx.beginPath();
+      for (let t = 14; t < len; t += 8) ctx.rect(Math.round(e.x + (dx / d) * t) - 2, Math.round(e.y - 26 + (dy / d) * t) - 2, 5, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      for (let t = 14; t < len; t += 8) ctx.rect(Math.round(e.x + (dx / d) * t) - 1, Math.round(e.y - 26 + (dy / d) * t) - 1, 3, 3);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
     let x = Math.round(e.x - sheet.ax), y = Math.round(e.y - sheet.ay);
@@ -1170,9 +1253,9 @@ export class Renderer {
     }
     if (e.jam > 0) {
       // «Papirstopp!» (paper jam): it takes double help now
-      if (fewerFlashes || Math.floor(now * 4) % 2 === 0) this.font.draw(ctx, 'PAPIRSTOPP!', e.x, head - 6, '#ffe066', 1, '#1d1626', 'center');
+      if (fewerFlashes || Math.floor(now * 4) % 2 === 0) this.drawLabel(this.labelCanvas('PAPIRSTOPP!', '#ffe066'), e.x, head - 6);
     } else if (e.invuln > 0) {
-      this.font.draw(ctx, 'Vi ringer deg tilbake …', e.x, head - 6, '#c8d6e5', 1, '#1d1626', 'center');
+      this.drawLabel(this.labelCanvas('Vi ringer deg tilbake …', '#c8d6e5'), e.x, head - 6);
     }
   }
 
@@ -1188,7 +1271,14 @@ export class Renderer {
       const fraction = Math.max(0, e.timer / Math.max(1, e.deadline));
       drawSprite(ctx, this.spr.clocks[Math.round(fraction * 40)], e.x + 26, y + 8);
       const color = e.timer <= W.warnRed ? '#ff8f8f' : e.timer <= W.warnYellow ? '#ffe066' : '#ffffff';
-      this.font.draw(ctx, mmss(Math.ceil(e.timer)), e.x + 26, y - 14, color, 1, '#1d1626', 'center');
+      // the countdown text changes once a second: it is drawn into a small label then, and copied every frame
+      const sec = Math.ceil(e.timer), bt = this.bossTime;
+      if (bt.sec !== sec || bt.color !== color || !bt.canvas) {
+        bt.sec = sec;
+        bt.color = color;
+        bt.canvas = this.makeLabel(mmss(sec), color);
+      }
+      this.drawLabel(bt.canvas, e.x + 26, y - 14);
       if (!e.leaving) {
         const bx = Math.round(e.x - 24), by = Math.round(e.y + sheet.h - sheet.ay + 2);
         ctx.fillStyle = '#1d1626';
@@ -1294,7 +1384,7 @@ export class Renderer {
     drawSprite(this.ctx, set[idx], px + Math.cos(a) * pulse, py + Math.sin(a) * pulse);
     const lx = px - Math.cos(a) * 16, ly = py - Math.sin(a) * 16;
     if (iconSprite) drawSprite(this.ctx, iconSprite, lx, ly);
-    else if (text) this.font.draw(this.ctx, text, Math.max(30, Math.min(VB - 30, lx)), Math.max(m.top, Math.min(VH - 14, ly - 5)), '#ffffff', 1, '#1d1626', 'center');
+    else if (text) this.drawLabel(this.labelCanvas(text), Math.max(30, Math.min(VB - 30, lx)), Math.max(m.top, Math.min(VH - 14, ly - 5)));
   }
 }
 

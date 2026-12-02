@@ -1,7 +1,10 @@
 // @ts-check
 // The HUD (energy, time, score, multiplier, experience, icons, minimap and banners).
-// Drawn on its own canvas at full screen resolution over the game, with the same pixel font and pixel art icons.
-// The HUD is only redrawn when something has changed (max about 20 times a second), never every frame for no reason.
+// Drawn at full screen resolution over the game, with the same pixel font and pixel art icons.
+// The HUD is several small canvases instead of one the size of the window: the top strip, the boss/capture clock,
+// the icon row, the minimap, an overlay (banner, boss introduction, «DU HAR FÅTT SPARKEN!») that is hidden when it has
+// nothing to show, and the touch joystick. Without a GPU the browser blends every pixel of every layer each frame, so
+// the layers are kept as small as what they show. Each canvas is only redrawn when its own values change.
 import { CONFIG } from './config.js';
 import { BitmapFont, textWidth, HEIGHT as FH } from './pixelfont.js';
 import { icon, weaponIconId } from './icons.js';
@@ -28,11 +31,65 @@ const SYMBOL = {
   shop: ['#######', '.#####.', '#.....#', '#.#.#.#', '#.###.#', '#######'],
 };
 
+/** Half the side of the joystick's canvas in CSS pixels (the base circle is 52, and the knob of 24 can sit on its edge). */
+const STICK_HALF = 80;
+
+/**
+ * Sizes and places a canvas in device pixels (window coordinates). Resizing clears a canvas, so it only happens
+ * when the size really changes. Returns true if the canvas was resized (and is now empty).
+ * @param {HTMLCanvasElement} c
+ */
+function place(c, x, y, w, h, dpr) {
+  w = Math.max(1, Math.ceil(w));
+  h = Math.max(1, Math.ceil(h));
+  const resized = c.width !== w || c.height !== h;
+  if (resized) {
+    c.width = w;
+    c.height = h;
+    c.style.width = w / dpr + 'px';
+    c.style.height = h / dpr + 'px';
+  }
+  c.style.left = x / dpr + 'px';
+  c.style.top = y / dpr + 'px';
+  return resized;
+}
+
+/** Shows or hides a canvas (the style is only touched when it changes). */
+function show(c, on) {
+  const v = on ? '' : 'none';
+  if (c.style.display !== v) c.style.display = v;
+}
+
 export class Hud {
-  /** @param {HTMLCanvasElement} canvas */
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = ctx2d(canvas);
+  /** @param {HTMLElement} root the #hud container; the HUD makes its canvases inside it */
+  constructor(root) {
+    this.root = root;
+    const add = () => {
+      const c = document.createElement('canvas');
+      root.appendChild(c);
+      return c;
+    };
+    // In stacking order, bottom first
+    /** The top strip: experience bar, portrait, energy, time, phase, score and multiplier. */
+    this.top = add();
+    /** The boss clock or the capture-point countdown, under the score (hidden when neither is running). */
+    this.clock = add();
+    /** Weapons, passives and capture bonuses (bottom left). */
+    this.icons = add();
+    /** The minimap with its frame (top right). */
+    this.map = add();
+    /** Banner, boss introduction and «DU HAR FÅTT SPARKEN!»: covers the window, hidden when none of them is active. */
+    this.overlay = add();
+    /** The touch joystick: a small canvas that appears where the finger is. */
+    this.stick = add();
+    for (const c of [this.clock, this.overlay, this.stick]) show(c, false);
+    /** Whether the HUD is shown at all (it is hidden on the start screen and the end screen). */
+    this.shown = true;
+    this.overlayLast = 0;
+    this.stickX = -1;
+    this.stickY = -1;
+    this.clockSig = -1;
+    this.phaseName = '';
     this.font = new BitmapFont();
     this.rect = { x: 0, y: 0, w: 640, h: 360 };
     this.s = 3;
@@ -62,10 +119,17 @@ export class Hud {
     this.minimapRect = null;
     this.iconVersion = 0;
     this.iconDrawn = -1;
-    /** @type {HTMLCanvasElement | null} */
-    this.iconRow = null;
     /** Portrait of the selected character (shown by the energy bar). @type {CanvasImageSource | null} */
-    this.portrait = null;
+    this._portrait = null;
+  }
+
+  get portrait() {
+    return this._portrait;
+  }
+
+  set portrait(v) {
+    this._portrait = v;
+    this.dirty = true;
   }
 
   /**
@@ -79,20 +143,44 @@ export class Hud {
    */
   fit(W, H, rect, dpr, uiFactor, minimap) {
     this.dpr = dpr;
-    this.canvas.width = Math.round(W * dpr);
-    this.canvas.height = Math.round(H * dpr);
-    this.canvas.style.width = W + 'px';
-    this.canvas.style.height = H + 'px';
-    this.ctx = ctx2d(this.canvas);
     this.rect = { x: Math.round(rect.x * dpr), y: Math.round(rect.y * dpr), w: Math.round(rect.w * dpr), h: Math.round(rect.h * dpr) };
     // The icons should be at least about 48 screen pixels at 1080p (16 pixels × 3).
     const height = Math.max(rect.h, 540);
     this.s = Math.max(1, Math.round(3 * uiFactor * (height / 1080) * dpr));
     this.gameScaleFactor = this.rect.w / CONFIG.view.width;
     this.minimapOption = minimap;
-    this.makeMinimap();
-    this.iconDrawn = -1;
     const s = this.s, m = 3 * s;
+    const { x: rx, y: ry, w: rw, h: rh } = this.rect;
+    // The top strip: the width of the play area, as tall as the tallest thing in it
+    place(this.top, rx, ry, rw, this.topHeight(), dpr);
+    // The minimap (top right) with its frame; the frame is drawn once here, the map itself about 10 times a second
+    this.makeMinimap();
+    show(this.map, !!this.minimap);
+    if (this.minimap) {
+      const mw = this.minimap.width, mh = this.minimap.height;
+      const mx = rx + rw - m - mw, my = ry + this.xpHeight() + m;
+      // where the minimap is (device pixels; read by film mode to mark it in the intro video)
+      this.minimapRect = { x: mx, y: my, w: mw, h: mh };
+      place(this.map, mx - 2 * s, my - 2 * s, mw + 4 * s, mh + 4 * s, dpr);
+      // (no alpha channel: the frame and the map cover the whole canvas)
+      const ctx = ctx2d(this.map, true);
+      ctx.fillStyle = '#1d1626';
+      ctx.fillRect(0, 0, mw + 4 * s, mh + 4 * s);
+      ctx.fillStyle = '#c8d6e5';
+      ctx.fillRect(s, s, mw + 2 * s, mh + 2 * s);
+      ctx.drawImage(this.minimapBase, 2 * s, 2 * s);
+      this.minimapLast = 0;
+    } else this.minimapRect = null;
+    // The icon row (bottom left)
+    const [iw, ih] = this.iconRowSize();
+    place(this.icons, rx + m, ry + rh - m - ih, iw, ih, dpr);
+    this.iconDrawn = -1;
+    // The overlay covers the window (the fired text and the boss introduction darken the whole play area)
+    place(this.overlay, 0, 0, Math.round(W * dpr), Math.round(H * dpr), dpr);
+    const side = Math.round(STICK_HALF * 2 * dpr);
+    place(this.stick, 0, 0, side, side, dpr);
+    this.stickX = -1;
+    this.clockSig = -1;
     const topH = this.xpHeight() + m + Math.max(13 * s, FH * (s + 2) + FH * (s + 1));
     this.marginLogical = { top: Math.ceil(topH / this.gameScaleFactor), bottom: Math.ceil((m + 38 * s) / this.gameScaleFactor / 2), left: 12, right: 12 };
     this.dirty = true;
@@ -100,6 +188,21 @@ export class Hud {
 
   xpHeight() {
     return FH * Math.max(1, Math.round(this.s * 0.67)) + 4;
+  }
+
+  /** The height of the top strip in device pixels: down to the lowest of the portrait, the energy can, the score and the multiplier bar. */
+  topHeight() {
+    const s = this.s, ey = this.xpHeight() + 3 * s;
+    const portrait = ey + 48 * Math.max(1, Math.floor((15 * s) / 48));
+    const score = ey + FH * (s + 1) + FH * (s + 2) + Math.max(1, Math.round((s + 2) / 2));
+    const mult = ey + 2 * s + FH * (s + 1) + 4 * s;
+    return Math.max(portrait, ey + 13 * s, score, mult) + s;
+  }
+
+  /** The size of the icon row in device pixels. */
+  iconRowSize() {
+    const slot = 18 * this.s, gap = 2 * this.s;
+    return [Math.max(CONFIG.limits.weapons, CONFIG.limits.passives) * (slot + gap), slot * 2 + gap * 2];
   }
 
   /** Shows a short text in the middle of the screen (phase change, boss, etc.). */
@@ -203,82 +306,87 @@ export class Hud {
   // ---------- Drawing ----------
 
   /**
-   * Draws the HUD if something has changed.
+   * Redraws the parts of the HUD whose values have changed.
    * @param {import('./game.js').Game | null} s
    * @param {{fewerFlashes: boolean}} settings
    * @param {{active:boolean,x0:number,y0:number,x:number,y:number}} joystick
    */
-  update(s, settings, joystick, forced = false) {
+  update(s, settings, joystick) {
     const now = performance.now();
     if (!s) {
-      if (this.signature !== 'empty') {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.signature = 'empty';
+      if (this.shown) {
+        this.root.style.display = 'none';
+        this.shown = false;
       }
       return;
     }
+    if (!this.shown) {
+      this.root.style.display = '';
+      this.shown = true;
+      this.dirty = true;
+      this.clockSig = -1;
+      this.minimapLast = 0;
+    }
+
+    // The minimap: about 10 times a second, straight into its own canvas
     if (this.minimap && now - this.minimapLast > 1000 / GR.minimap.updatesPerSecond) {
       this.minimapLast = now;
       this.updateMinimap(s);
-      this.dirty = true;
+      ctx2d(this.map, true).drawImage(this.minimap, 2 * this.s, 2 * this.s);
     }
+
+    // The icon row: only when the build changes
+    if (this.iconDrawn !== this.iconVersion) this.drawIconRow(s);
+
+    // The top strip: compare the numbers with last time (without creating new objects)
     const p = s.player;
     const low = p.energy / p.maxEnergy < GR.energyLow;
     const blinkPhase = low && !settings.fewerFlashes ? Math.floor(now / 300) % 2 : 0;
-    const bannerActive = now < this.banner.end + 400;
-    // Compare the numbers with last time (without creating new objects)
     const v = this.values;
     const new0 = Math.floor(s.time), new1 = s.score, new2 = Math.ceil(p.energy), new3 = p.maxEnergy, new4 = s.multStep * 1000 + s.multCounter;
-    const new5 = Math.round((s.xp / s.xpNeeded) * 100) * 1000 + s.level, new6 = blinkPhase * 1e6 + this.iconVersion;
-    // The boss clock: whole seconds, plus the blink phase in the last seconds
-    const boss = s.boss && s.boss.active ? s.boss : null;
-    const red = boss && boss.timer <= CONFIG.bosses.warnRed;
-    const new7 = boss ? Math.ceil(boss.timer) * 4 + (red && !settings.fewerFlashes ? Math.floor(now / 250) % 2 : 0) : -1;
-    const new8 = (this.firedText ? 1 : 0) + (this.intro && now < this.intro.end + 400 ? 2 : 0);
-    // The capture-point countdown: whole seconds, the progress in tenths, and whether it is blocked
-    const cap = s.capture.active;
-    const new9 = cap ? Math.ceil(cap.left) * 10000 + Math.round(cap.progress * 10) * 10 + (cap.inside ? 1 : 0) : -1;
-    const changed = this.signature !== 'game' || v[0] !== new0 || v[1] !== new1 || v[2] !== new2 || v[3] !== new3 || v[4] !== new4 || v[5] !== new5 || v[6] !== new6 || v[7] !== new7 || v[8] !== new8 || v[9] !== new9;
-    const sig = 'game';
-    const animating = bannerActive || joystick.active || !!this.firedText || (!!this.intro && now < this.intro.end + 400);
-    const limit = animating ? 1000 / 60 : 1000 / 20;
-    if (!forced && !this.dirty && !changed && !animating) return;
-    if (!forced && now - this.lastDraw < limit - 1) return;
-    this.signature = sig;
-    v[0] = new0; v[1] = new1; v[2] = new2; v[3] = new3; v[4] = new4; v[5] = new5; v[6] = new6; v[7] = new7; v[8] = new8; v[9] = new9;
-    this.dirty = false;
-    this.lastDraw = now;
-    this.draw(s, now, blinkPhase, settings, joystick);
+    const new5 = Math.round((s.xp / s.xpNeeded) * 100) * 1000 + s.level, new6 = blinkPhase;
+    const changed = v[0] !== new0 || v[1] !== new1 || v[2] !== new2 || v[3] !== new3 || v[4] !== new4 || v[5] !== new5 || v[6] !== new6 || this.phaseName !== s.phaseName;
+    if ((this.dirty || changed) && now - this.lastDraw >= 1000 / GR.hudFps - 1) {
+      v[0] = new0; v[1] = new1; v[2] = new2; v[3] = new3; v[4] = new4; v[5] = new5; v[6] = new6;
+      this.phaseName = s.phaseName;
+      this.dirty = false;
+      this.lastDraw = now;
+      this.drawTop(s, now, blinkPhase, settings);
+    }
+
+    this.updateClock(s, now, settings);
+    this.updateOverlay(now, settings);
+    this.updateStick(joystick);
   }
 
-  draw(s, now, blinkPhase, settings, joystick) {
-    const ctx = this.ctx;
-    const { x: rx, y: ry, w: rw, h: rh } = this.rect;
+  /** The top strip: experience bar, portrait, energy, time, phase, score and multiplier. Coordinates are the strip's own. */
+  drawTop(s, now, blinkPhase, settings) {
+    const ctx = ctx2d(this.top);
+    const rw = this.rect.w;
     const s3 = this.s, m = 3 * s3;
     const font = this.font;
     const fsS = Math.max(1, Math.round(s3 * 0.67));
-    const fsM = Math.max(1, s3 - 1);
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.clearRect(0, 0, this.top.width, this.top.height);
     const p = s.player;
 
     // Experience bar with level (top)
     const xh = this.xpHeight();
     ctx.fillStyle = '#16202b';
-    ctx.fillRect(rx, ry, rw, xh);
+    ctx.fillRect(0, 0, rw, xh);
     const xpFraction = Math.min(1, s.xp / s.xpNeeded);
     ctx.fillStyle = '#3aa0ff';
-    ctx.fillRect(rx, ry, Math.round(rw * xpFraction), xh);
+    ctx.fillRect(0, 0, Math.round(rw * xpFraction), xh);
     ctx.fillStyle = '#8fd3ff';
-    ctx.fillRect(rx, ry, Math.round(rw * xpFraction), Math.max(1, fsS));
+    ctx.fillRect(0, 0, Math.round(rw * xpFraction), Math.max(1, fsS));
     ctx.fillStyle = '#0b1220';
-    ctx.fillRect(rx, ry + xh - Math.max(1, fsS), rw, Math.max(1, fsS));
-    font.draw(ctx, 'Nivå ' + s.level, rx + rw / 2, ry + 2, '#ffffff', fsS, '#16202b', 'center');
+    ctx.fillRect(0, xh - Math.max(1, fsS), rw, Math.max(1, fsS));
+    font.draw(ctx, 'Nivå ' + s.level, rw / 2, 2, '#ffffff', fsS, '#16202b', 'center');
 
     // Energy bar shaped like an energy drink can
-    const ey = ry + xh + m;
+    const ey = xh + m;
     const ew = Math.min(Math.round(rw * 0.4), Math.max(Math.round(rw * GR.energyWidth), 70 * s3));
     const eh = 13 * s3;
-    let ex = rx + m;
+    let ex = m;
     if (this.portrait) {
       // The selected character's portrait by the energy bar: the face (48 × 48 of the 64 × 64 image),
       // always at a whole multiple of its size so the pixels stay sharp
@@ -294,7 +402,7 @@ export class Hud {
     this.drawEnergy(ctx, ex, ey, ew, eh, p, blinkPhase, settings);
 
     // Time, phase and score (middle)
-    const mid = rx + rw / 2;
+    const mid = rw / 2;
     const timeText = mmss(s.time);
     font.draw(ctx, timeText, mid, ey, '#ffffff', s3 + 1, '#16202b', 'center');
     const timeW = textWidth(timeText) * (s3 + 1);
@@ -319,56 +427,90 @@ export class Hud {
     const max = mult >= CONFIG.multiplier.max - 1e-9;
     ctx.fillStyle = '#ffd740';
     ctx.fillRect(multX, pby, Math.round(mb * (max ? 1 : s.multCounter / CONFIG.multiplier.perHelped)), 2 * s3);
-    if (lastMult || bannerActiveFor(this.banner, now)) this.dirty = true;
+    // the multiplier's short effect keeps the strip animating until it is over (and one last time after it)
+    if (lastMult) this.dirty = true;
+  }
 
-    // Minimap (top right)
-    if (this.minimap) {
-      const mw = this.minimap.width, mh = this.minimap.height;
-      const mx = rx + rw - m - mw, my = ry + xh + m;
-      // where the minimap was drawn last (device pixels; read by film mode to mark it in the intro video)
-      this.minimapRect = { x: mx, y: my, w: mw, h: mh };
-      ctx.fillStyle = '#1d1626';
-      ctx.fillRect(mx - 2 * s3, my - 2 * s3, mw + 4 * s3, mh + 4 * s3);
-      ctx.fillStyle = '#c8d6e5';
-      ctx.fillRect(mx - s3, my - s3, mw + 2 * s3, mh + 2 * s3);
-      ctx.drawImage(this.minimap, mx, my);
-    }
-
-    // Weapons and passives (bottom left, each in its own row)
-    if (this.iconDrawn !== this.iconVersion) this.drawIconRow(s);
-    if (this.iconRow) ctx.drawImage(this.iconRow, rx + m, ry + rh - m - this.iconRow.height);
-
-    // The big boss clock (under the score) while a boss is out
+  /**
+   * The big boss clock under the score while a boss is out, or the capture-point event's countdown and progress
+   * (Endringsprompt 5) in the same place (an event never runs while a boss is out). Its canvas is exactly the size of
+   * the box, and hidden when neither is running.
+   */
+  updateClock(s, now, settings) {
     const boss = s.boss && s.boss.active ? s.boss : null;
-    if (boss) this.drawBossClock(ctx, now, mid, ey + FH * (s3 + 1) + FH * (s3 + 2) + 3 * s3, boss, settings);
-
-    // The capture-point event's countdown and progress (Endringsprompt 5), where the boss clock sits (an event never
-    // runs while a boss is out)
-    const cap = s.capture.active;
-    if (cap && !boss) this.drawCaptureClock(ctx, mid, ey + FH * (s3 + 1) + FH * (s3 + 2) + 3 * s3, cap);
-
-    // Banner
-    if (now < this.banner.end + 400) this.drawBanner(ctx, now, mid, ry + Math.round(rh * 0.3));
-
-    // Johan's introduction and «DU HAR FÅTT SPARKEN!»
-    if (this.intro && now < this.intro.end + 400) this.drawIntro(ctx, now);
-    if (this.firedText) this.drawFired(ctx, now, settings);
-
-    // Joystick (touch)
-    if (joystick.active) {
-      const d = this.dpr;
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(joystick.x0 * d, joystick.y0 * d, 52 * d, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = '#14b8a6';
-      ctx.beginPath();
-      ctx.arc(joystick.x * d, joystick.y * d, 24 * d, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+    const cap = boss ? null : s.capture.active;
+    if (!boss && !cap) {
+      show(this.clock, false);
+      this.clockSig = -1;
+      return;
     }
+    // The boss clock: whole seconds, plus the blink phase in the last seconds. The capture-point countdown: whole
+    // seconds, the progress in tenths, and whether the player stands in the circle or it is sinking.
+    const red = boss && boss.timer <= CONFIG.bosses.warnRed;
+    const sig = boss
+      ? Math.ceil(boss.timer) * 4 + (red && !settings.fewerFlashes ? Math.floor(now / 250) % 2 : 0)
+      : 1e9 + Math.ceil(cap.left) * 10000 + Math.round(cap.progress * 10) * 10 + (cap.inside ? 1 : 0) + (cap.draining ? 2 : 0);
+    if (sig === this.clockSig) return;
+    this.clockSig = sig;
+    const s3 = this.s;
+    const [bw, bh] = boss ? this.bossClockSize(boss) : this.captureClockSize(cap);
+    const mid = this.rect.x + this.rect.w / 2;
+    const bx = Math.round(mid - bw / 2);
+    const y = this.rect.y + this.xpHeight() + 3 * s3 + FH * (s3 + 1) + FH * (s3 + 2) + 3 * s3;
+    place(this.clock, bx, y, bw, bh, this.dpr);
+    const ctx = ctx2d(this.clock);
+    ctx.clearRect(0, 0, this.clock.width, this.clock.height);
+    if (boss) this.drawBossClock(ctx, now, mid - bx, 0, boss, settings);
+    else this.drawCaptureClock(ctx, mid - bx, 0, cap);
+    show(this.clock, true);
+  }
+
+  /** Banner, Johan's introduction and «DU HAR FÅTT SPARKEN!»: drawn every frame while one of them is active, hidden otherwise. */
+  updateOverlay(now, settings) {
+    const banner = now < this.banner.end + 400;
+    const intro = !!this.intro && now < this.intro.end + 400;
+    if (!banner && !intro && !this.firedText) {
+      show(this.overlay, false);
+      return;
+    }
+    if (now - this.overlayLast < 1000 / 60 - 1 && this.overlay.style.display === '') return;
+    this.overlayLast = now;
+    const ctx = ctx2d(this.overlay);
+    ctx.clearRect(0, 0, this.overlay.width, this.overlay.height);
+    const { x: rx, y: ry, w: rw, h: rh } = this.rect;
+    if (banner) this.drawBanner(ctx, now, rx + rw / 2, ry + Math.round(rh * 0.3));
+    if (intro) this.drawIntro(ctx, now);
+    if (this.firedText) this.drawFired(ctx, now, settings);
+    show(this.overlay, true);
+  }
+
+  /** The touch joystick: a small canvas centred where the finger went down, redrawn when the knob moves. */
+  updateStick(joystick) {
+    if (!joystick.active) {
+      show(this.stick, false);
+      this.stickX = -1;
+      return;
+    }
+    if (joystick.x === this.stickX && joystick.y === this.stickY && this.stick.style.display === '') return;
+    this.stickX = joystick.x;
+    this.stickY = joystick.y;
+    const d = this.dpr, c = STICK_HALF * d;
+    this.stick.style.left = joystick.x0 - STICK_HALF + 'px';
+    this.stick.style.top = joystick.y0 - STICK_HALF + 'px';
+    const ctx = ctx2d(this.stick);
+    ctx.clearRect(0, 0, this.stick.width, this.stick.height);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(c, c, 52 * d, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#14b8a6';
+    ctx.beginPath();
+    ctx.arc(c + (joystick.x - joystick.x0) * d, c + (joystick.y - joystick.y0) * d, 24 * d, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    show(this.stick, true);
   }
 
   /** The multiplier went up (+1) or down (−1): short effect. */
@@ -416,10 +558,9 @@ export class Hud {
     this.iconDrawn = this.iconVersion;
     const st = this.s;
     const slot = 18 * st, gap = 2 * st;
-    const w = Math.max(CONFIG.limits.weapons, CONFIG.limits.passives) * (slot + gap);
-    const h = slot * 2 + gap * 2;
-    const c = makeCanvas(w, h);
-    const ctx = ctx2d(c);
+    // straight into the icon row's own canvas (sized and placed by fit())
+    const ctx = ctx2d(this.icons);
+    ctx.clearRect(0, 0, this.icons.width, this.icons.height);
     const fs = Math.max(1, st - 1);
     const drawSlot = (x, y, id, level, evo, empty, label = '') => {
       ctx.fillStyle = '#1d1626';
@@ -463,7 +604,21 @@ export class Hud {
       drawSlot(bx, vRow, 'capture:' + id, n, false, false, '×' + n);
       bx += slot + gap;
     }
-    this.iconRow = c;
+  }
+
+  /** The size of the capture-point box (the same numbers drawCaptureClock lays out with). */
+  captureClockSize(cap) {
+    const s = this.s, fs = Math.max(1, s - 1), iconS = 10 * s;
+    const text = `${CONFIG.capture.countdownText} ${mmss(Math.max(0, Math.ceil(cap.left)))}`;
+    return [textWidth(text) * fs + iconS + 8 * s, Math.max(iconS, FH * fs) + 7 * s];
+  }
+
+  /** The size of the boss clock's box (the same numbers drawBossClock lays out with). */
+  bossClockSize(boss) {
+    const s = this.s, fs = s + 2, fsS = Math.max(1, s - 1);
+    const name = CONFIG.bosses[boss.bossType]?.name ?? '';
+    const time = mmss(Math.ceil(Math.max(0, boss.timer)));
+    return [Math.max(textWidth(time) * fs + 16 * s, textWidth(name) * fsS + 8 * s), FH * fs + FH * fsS + 6 * s];
   }
 
   drawBanner(ctx, now, x, y) {
@@ -585,8 +740,4 @@ export class Hud {
     this.font.draw(ctx, this.firedText, rx + rw / 2 + shake, y, '#ffffff', fs, '#1d1626', 'center');
     ctx.globalAlpha = 1;
   }
-}
-
-function bannerActiveFor(b, now) {
-  return now < b.end + 400;
 }

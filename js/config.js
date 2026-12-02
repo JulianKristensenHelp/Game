@@ -1145,14 +1145,38 @@ export const CONFIG = {
     energyWidth: 0.25,
     /** The energy bar flashes red below this fraction. */
     energyLow: 0.25,
+    /** The start screen's slow camera pan is redrawn this many times a second (it sits behind the menu). */
+    startPanFps: 30,
+    /** The HUD's numbers are redrawn at most this many times a second (banners and the joystick follow the screen). */
+    hudFps: 20,
   },
 
   /** Automatic quality: turns down purely visual effects when the machine is struggling. Never affects the game logic. */
   quality: {
-    /** Average time per frame (ms) that counts as "too slow". */
-    limitMs: 16.5,
+    /**
+     * Smoothed time per frame (ms) that counts as "too slow". It must be clear of the frame time of both 60 Hz
+     * (16.7 ms) and 50 Hz (20 ms) screens, or every frame on a healthy machine counts as slow.
+     */
+    limitMs: 21,
+    /**
+     * Weight of the newest frame in the smoothed frame time (0–1). Low = calm (one hitch does not count), high = quick
+     * to react. 0.1 is roughly an average over the last ten frames.
+     */
+    smoothing: 0.1,
     /** Seconds of too-slow time before the quality is lowered, and seconds of good time before it is raised again. */
     downAfter: 1.5, upAfter: 8,
+    /**
+     * The last quality step (after «lav»): the world is drawn this many times a second, so a machine that cannot hold
+     * 60 gets an even picture instead of an uneven 35–45. Drawing only – the game logic keeps its 60 ticks a second.
+     */
+    halfRateFps: 30,
+    /** Seconds of good time before leaving the last step again (long, so a borderline machine does not flip back and forth). */
+    upAfterHalfRate: 30,
+    /**
+     * Budget for the cached effect rings (pulses, flashes, range circles) in pixels; one pixel is four bytes, so
+     * 6 million is about 24 MB. Over the budget the oldest unused rings are dropped one at a time.
+     */
+    ringCachePixels: 6_000_000,
   },
 
   /**

@@ -888,7 +888,12 @@ const leftFacing = (type, v, frame, r) => (HAS_TEXT.includes(type) ? drawAny(typ
  * @property {number} h
  * @property {number} ax
  * @property {number} ay
+ * @property {{canvas: HTMLCanvasElement, sy: number, h: number} | null} [shadowed] the same row in an atlas where the
+ *   floor shadow is already under the walk and flash frames (same frame width; h is a little taller than the figure)
  */
+
+/** Extra rows under each figure in the shadowed atlas (the largest shadow reaches one pixel below the frame). */
+const SHADOW_PAD = 2;
 
 export class Figures {
   constructor() {
@@ -908,8 +913,20 @@ export class Figures {
     this.portraits = new Map();
     /** Pose frames for the bosses. @type {Map<string, Sheet>} */
     this.poseCache = new Map();
-    /** @type {Map<string, Sheet>} */
+    /** The playable characters' skin sheets, by «player<character>|<skin>». @type {Map<string, Sheet>} */
     this.cache = new Map();
+    /**
+     * Every other figure's sheet, by type and then by variant number. The renderer asks for a sheet per lawyer per
+     * frame, so the lookup must not build a string. @type {Record<string, Map<number, Sheet>>}
+     */
+    this.byType = {};
+    /**
+     * The floor shadow per figure type (set by the renderer before any sheet is made; types without one get no
+     * shadowed sheet). @type {Record<string, {canvas: HTMLCanvasElement, w: number, h: number, ax: number, ay: number}>}
+     */
+    this.shadows = {};
+    /** A second atlas per type where the shadow is already under the walk and flash frames (see Sheet.shadowed). @type {Map<string, {canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D}>} */
+    this.shadowAtlas = new Map();
     /**
      * One atlas (large canvas) per type with all the variants stacked below each other.
      * Drawing from one shared canvas is much faster than from many small ones (especially without a graphics card).
@@ -928,10 +945,11 @@ export class Figures {
    * The row is in a shared atlas for the type, from y = sy.
    */
   sheet(type, variant) {
-    const key = type + variant;
-    let a = this.cache.get(key);
-    if (a) return a;
     if (type === 'player') return this.skinSheet(variant % CONFIG.characters.length, 0);
+    let made = this.byType[type];
+    if (!made) made = this.byType[type] = new Map();
+    let a = made.get(variant);
+    if (a) return a;
     const list = this.variants[type];
     const vi = variant % list.length;
     const v = list[vi];
@@ -984,8 +1002,30 @@ export class Figures {
       this.atlas.set(type, at);
     }
     at.ctx.drawImage(scratchCanvas, 0, 0, W, T.h, 0, vi * T.h, W, T.h);
-    a = { canvas: at.canvas, sy: vi * T.h, w: T.w, h: T.h, ax, ay };
-    this.cache.set(key, a);
+    a = { canvas: at.canvas, sy: vi * T.h, w: T.w, h: T.h, ax, ay, shadowed: null };
+    // The same row once more with the floor shadow already under the walk and flash frames (both directions), so the
+    // renderer draws a lawyer with one copy instead of two. The happy frame has no shadow, as before.
+    const sh = this.shadows[type];
+    if (sh) {
+      const rowH = T.h + SHADOW_PAD;
+      let sat = this.shadowAtlas.get(type);
+      if (!sat) {
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = rowH * list.length;
+        sat = { canvas, ctx: /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')) };
+        this.shadowAtlas.set(type, sat);
+      }
+      // where the renderer used to put the shadow: centred under the figure, three pixels above the frame's bottom edge
+      const dx = Math.round(ax - sh.ax), dy = Math.round(T.h - 3 - sh.ay);
+      for (let col = 0; col < TILE.count; col++) {
+        if (col === TILE.happy || col === TILE.happy + TILE.left) continue;
+        sat.ctx.drawImage(sh.canvas, col * T.w + dx, vi * rowH + dy);
+      }
+      sat.ctx.drawImage(scratchCanvas, 0, 0, W, T.h, 0, vi * rowH, W, T.h);
+      a.shadowed = { canvas: sat.canvas, sy: vi * rowH, h: rowH };
+    }
+    made.set(variant, a);
     return a;
   }
 

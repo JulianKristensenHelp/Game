@@ -356,7 +356,7 @@ kombinasjonen, og effektene det har. På små skjermer (under 640 piksler høye)
   treffet, også det som var mer enn advokaten trengte. Kritiske treff er gule.
   Treff på samme advokat innen et kvart sekund slås sammen til ett voksende tall, og det er maks 120 tall samtidig.
 - Alt dette er ren grafikk og påvirker aldri spillet. Automatisk kvalitet skrur av ikonene først (middels), og
-  tall og barer helt (lav). Partnerne beholder baren uansett.
+  tall og barer helt (lav). Partnerne beholder baren uansett. Se «Ytelse og automatisk kvalitet».
 
 ## Partnere (eliter)
 
@@ -783,6 +783,45 @@ All grafikk tegnes med kode som fargeindekserte pikselrutenett (`js/pixel.js`) �
 - **Pikselfonten** «KontorPiksel» (med æ, ø og å) er egenprodusert. Glyfene står i `js/pixelfont.js`.
   Endrer du dem, lag font-fila på nytt med `node tools/build-font.js` (den brukes i menyene).
   Lisens: CC0 (fri bruk), se `fonts/LISENS.txt`.
+
+## Ytelse og automatisk kvalitet
+
+Spillet skal gå på en kontor-PC uten grafikkortstøtte. Der koster tegningen, ikke spillogikken: logikken bruker
+omtrent en hundredels millisekund per steg.
+
+**Automatisk kvalitet** måler tiden mellom bildene og skrur ned ren pynt når maskinen sliter. Den påvirker aldri
+spillet.
+
+| Trinn | Hva som endres |
+|---|---|
+| full | Alt vises |
+| middels | Færre glitter, ingen våpenikon ved trefftallene, færre kode-regn-kolonner, bare én snakkeboble |
+| lav | Ingen trefftall, snakkebobler eller vanlige frustrasjonsbarer, kortere glad-animasjon |
+| lav, 30 FPS | Som lav, og verden tegnes 30 ganger i sekundet. Spillogikken går fortsatt i 60 steg i sekundet |
+
+- Bildetiden glattes (`CONFIG.quality.smoothing`) og sammenlignes med `limitMs` (21 ms). Grensen må ligge over
+  bildetiden til både 60 Hz-skjermer (16,7 ms) og 50 Hz-skjermer (20 ms). Ellers teller hvert bilde som tregt.
+- Etter `downAfter` (1,5 s) med trege bilder går kvaliteten ett trinn ned. Etter `upAfter` (8 s) med gode bilder
+  går den ett trinn opp. Ut av det siste trinnet tar det `upAfterHalfRate` (30 s).
+- Det siste trinnet finnes fordi 30 jevne bilder ser bedre ut enn 35–45 ujevne.
+
+**Det som holder tegningen billig:**
+
+- HUD-en er flere små lerreter (topplinje, klokke, ikonrad, minikart, overlegg, styrespak) i stedet for ett på
+  størrelse med vinduet. Hver del tegnes bare når tallene dens endrer seg (`CONFIG.display.hudFps`).
+- Spill-lerretet og kartet har ingen gjennomsiktighet.
+- Advokatene har skyggen i figurarket. Tekst i verdenen er ferdigtegnede merkelapper.
+- Ringene til effektene ligger i et mellomlager med et tak i piksler (`CONFIG.quality.ringCachePixels`).
+- Når bildet står stille (pause, nivåopp, pakke, innstillinger, sluttskjerm), tegnes ingenting på nytt.
+  Startskjermen tegnes `CONFIG.display.startPanFps` ganger i sekundet.
+
+**Slik måler du:**
+
+- «tegning ms» i debug-overlegget måler bare JavaScript. Blandingen av lagene i nettleseren vises ikke der.
+- `?debug&utenGPU` tvinger lerretene over på prosessoren, men nettleseren blander fortsatt lagene med grafikkortet
+  på en utviklermaskin.
+- For å se hele kostnaden: start Chrome eller Edge med `--disable-gpu`, kjør stresstesten og les FPS i overlegget.
+  Bruk samme rundeseed (`?debug&seed=…`) før og etter en endring.
 
 ## Debug-modus
 

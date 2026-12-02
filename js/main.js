@@ -40,7 +40,8 @@ const VB = CONFIG.view.width, VH = CONFIG.view.height;
 const settings = new Settings();
 const sound = new Sound(settings);
 const gameCanvas = /** @type {HTMLCanvasElement} */ (el('game'));
-const hudCanvas = /** @type {HTMLCanvasElement} */ (el('hud'));
+/** The HUD's container (js/hud.js makes its canvases inside it); hiding it hides the whole HUD. */
+const hudCanvas = /** @type {HTMLElement} */ (el('hud'));
 const renderer = new Renderer(gameCanvas, settings);
 const hud = new Hud(hudCanvas);
 const input = new Input(window);
@@ -158,6 +159,8 @@ function fit() {
   document.documentElement.style.setProperty('--ui', base + 'px');
   hud.fit(W, H, { x, y, w, h }, dpr, factor, settings.v.minimap);
   renderer.margin = hud.marginLogical;
+
+  redrawWorld();
 
   const buttons = el('hudButtons');
   buttons.style.right = Math.max(8, W - (x + w) + 8) + 'px';
@@ -675,8 +678,23 @@ function handleEvents() {
 const perf = {
   fps: 60, minFps: 60, avgFps: 60, msUpdate: 0, msDraw: 0,
   frames: 0, time: 0, sumDt: 0, dtCount: 0, fpsWindow: /** @type {number[]} */ ([]),
-  slowTime: 0, goodTime: 0,
+  slowTime: 0, goodTime: 0, smoothMs: 1000 / 60,
 };
+/** The names of the quality steps (debug overlay). */
+const QUALITY_NAMES = ['full', 'middels', 'lav', 'lav, 30 FPS'];
+/** The last quality step: «lav» with the world drawn at CONFIG.quality.halfRateFps. */
+const LAST_QUALITY = 3;
+/**
+ * Drawing is skipped when the picture cannot have changed (pause, level-up, package, settings, end screen: the
+ * animation clock stands still there). worldDirty asks for one new picture; drawnMode is the mode the last one was
+ * drawn in; sinceDraw is the time since it (for the modes and quality steps that draw at a lower rate).
+ */
+let worldDirty = true;
+let drawnMode = '';
+let sinceDraw = 0;
+function redrawWorld() {
+  worldDirty = true;
+}
 
 /** The browser's frame loop. In film mode with the manual clock, film.frame() drives frame() instead (one per video frame). */
 function onFrame(ms) {
@@ -748,11 +766,24 @@ function frame(ms) {
   }
   const t1 = performance.now();
 
-  renderer.draw(mode === 'start' ? null : game, animTime, mode === 'game' ? dt : 0);
+  // The world: every frame while the game runs (every second frame at the last quality step), at a low rate on the
+  // start screen, and otherwise only when something asked for a new picture. Film mode always draws.
+  const live = mode === 'game' || mode === 'start';
+  sinceDraw = live ? sinceDraw + dt : 0;
+  const rate = mode === 'start' ? CONFIG.display.startPanFps : renderer.quality >= LAST_QUALITY ? CONFIG.quality.halfRateFps : 0;
+  // (a quarter of a 60 Hz frame of slack, so a rate that is an even fraction of the screen's is hit exactly)
+  const due = !rate || sinceDraw >= 1 / rate - 0.004;
+  const drawn = !!film || worldDirty || mode !== drawnMode || (live && due);
+  if (drawn) {
+    renderer.draw(mode === 'start' ? null : game, animTime, mode === 'game' ? sinceDraw : 0);
+    worldDirty = false;
+    drawnMode = mode;
+    sinceDraw = 0;
+  }
   hud.update(mode === 'start' || mode === 'gameOver' ? null : game, settings, input.joystick);
   const t2 = performance.now();
 
-  measurePerf(dt, t1 - t0, t2 - t1);
+  measurePerf(dt, t1 - t0, t2 - t1, drawn);
   if (stress) {
     // the stress test's frame time: logic + drawing for this frame (not the time waiting for the screen)
     const ms = t2 - t0;
@@ -764,12 +795,13 @@ function frame(ms) {
 }
 
 /** Keeps track of FPS and adjusts quality automatically (visual only – never the game logic). */
-function measurePerf(dt, msUpdate, msDraw) {
+function measurePerf(dt, msUpdate, msDraw, drawn) {
   const y = perf;
   y.frames++;
   y.time += dt;
   y.msUpdate = y.msUpdate * 0.95 + msUpdate * 0.05;
-  y.msDraw = y.msDraw * 0.95 + msDraw * 0.05;
+  // (only frames that drew the world count, so skipped frames do not make drawing look cheaper than it is)
+  if (drawn) y.msDraw = y.msDraw * 0.95 + msDraw * 0.05;
   if (y.time >= 0.5) {
     y.fps = Math.round(y.frames / y.time);
     y.fpsWindow.push(y.fps);
@@ -783,18 +815,20 @@ function measurePerf(dt, msUpdate, msDraw) {
   // Film mode records in full quality (its manual clock is not the screen's frame rate)
   if (mode !== 'game' || document.hidden || film) return;
   const K = CONFIG.quality;
-  const ms = dt * 1000;
-  if (ms > K.limitMs) {
+  // Judge a smoothed frame time: the raw time of a healthy 60 Hz frame (16.7 ms) varies by a millisecond or two, and
+  // a single hitch says nothing about the machine.
+  y.smoothMs += (dt * 1000 - y.smoothMs) * K.smoothing;
+  if (y.smoothMs > K.limitMs) {
     y.slowTime += dt;
     y.goodTime = 0;
   } else {
     y.goodTime += dt;
     y.slowTime = Math.max(0, y.slowTime - dt * 0.5);
   }
-  if (y.slowTime > K.downAfter && renderer.quality < 2) {
+  if (y.slowTime > K.downAfter && renderer.quality < LAST_QUALITY) {
     renderer.quality++;
     y.slowTime = 0;
-  } else if (y.goodTime > K.upAfter && renderer.quality > 0) {
+  } else if (y.goodTime > (renderer.quality >= LAST_QUALITY ? K.upAfterHalfRate : K.upAfter) && renderer.quality > 0) {
     renderer.quality--;
     y.goodTime = 0;
   }
@@ -875,6 +909,8 @@ showSettings = ui.bindSettings(settings, {
 settings.onChange((v, changed) => {
   updateSoundButtons();
   if (changed === '*' || changed === 'gameSize' || changed === 'ui' || changed === 'minimap') fit();
+  // a setting can change the picture while the game is paused (reduced flashing, the frustration bars …)
+  redrawWorld();
 });
 
 matrixCanvas.addEventListener('pointerdown', (e) => {
@@ -1162,7 +1198,7 @@ function xpSourcesText(s) {
 function showDebug() {
   const y = perf;
   const memory = heap();
-  let t = `FPS ${y.fps} (min ${y.minFps}, snitt ${y.avgFps})  kvalitet ${['full', 'middels', 'lav'][renderer.quality]}\n` +
+  let t = `FPS ${y.fps} (min ${y.minFps}, snitt ${y.avgFps})  kvalitet ${QUALITY_NAMES[renderer.quality]}\n` +
     `ms/bilde: oppdatering ${y.msUpdate.toFixed(2)}  tegning ${y.msDraw.toFixed(2)}\n` +
     (memory >= 0 ? `minne ${memory.toFixed(1)} MB\n` : 'minne: ikke tilgjengelig i denne nettleseren\n');
   if (game) {
@@ -1252,6 +1288,8 @@ if (DEBUG) {
     else game.debugSpawn(d);
     hud.iconsChanged();
     handleEvents();
+    // a debug tool can change the world while the game is paused
+    redrawWorld();
     if (pendingMatrix && mode === 'game') startMatrixIntro();
     if (game.status === 'levelUp' && mode === 'game') openLevelUp();
     if (game.status === 'package' && mode === 'game') openPackage();

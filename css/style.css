@@ -61,8 +61,14 @@ html, body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  image-rendering: pixelated;
   z-index: 5;
+}
+/* The HUD's parts are separate small canvases, sized and placed by js/hud.js (cheap to blend without a GPU) */
+#hud canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
 }
 
 canvas.icon { image-rendering: pixelated; image-rendering: crisp-edges; }
