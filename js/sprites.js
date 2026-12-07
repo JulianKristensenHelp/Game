@@ -141,6 +141,18 @@ function makeObjects() {
     r.rect(3, 12, 5, 1, C.OCHRE);
   });
   /**
+   * Endringsprompt 13: the gold ticket an elite lawyer leaves behind (4 × experience): a larger, deep gold slip with a
+   * white star, so it stands out from both kinds of ordinary ticket. A soft glow is drawn under it.
+   */
+  const ticketGold = make(16, 16, 8, 8, (r) => {
+    r.rect(2, 3, 12, 11, C.OCHRE);
+    r.rect(2, 2, 12, 11, C.GOLD);
+    r.rect(2, 2, 12, 2, C.GOLD_L);
+    r.rect(13, 3, 1, 10, C.GOLD_M);
+    r.stamp('..#.. .###. ##### .###. .#.#.', 6, 5, { '#': C.WHITE });
+    r.rect(4, 11, 8, 1, C.GOLD_M);
+  });
+  /**
    * Endringsprompt 5: a stale ticket – yellowed paper with a dog-ear in the top right corner, calmer colours than a
    * fresh one, so the player can see at a glance which tickets are still worth a lot.
    */
@@ -256,6 +268,23 @@ function makeObjects() {
     }
     r.rect(6, 3, 2, 3, C.RED);
     r.rect(6, 7, 2, 1, C.RED);
+  });
+  // Endringsprompt 13: the QA group's «bug» – a small pixel beetle (green shell, black head and legs). Same size class
+  // as the email, so it reads as a projectile of the same kind.
+  const bug = make(12, 11, 6, 5, (r) => {
+    r.stamp(/** @type {any} */ ([
+      '...#..#...',
+      '....##....',
+      '.#.####.#.',
+      '..gGGGgg..',
+      '#gGGgGGgg#',
+      '.gGGgGGgg.',
+      '#gGGgGGgg#',
+      '..gGGgGg..',
+      '.#..gg..#.',
+    ]), 1, 1, { '#': C.NEAR_BLACK, g: C.DARK_GREEN, G: C.GREEN });
+    r.px(4, 4, C.LIGHT_GREEN);
+    r.px(7, 5, C.LIGHT_GREEN);
   });
   // ----- New in version 4: the bosses' projectiles, Skytsengelen (the guardian angel) and the mini printers -----
   // Endringsprompt 9: the Nørdic consultant's «Du er nummer 47 i køen» sends small Wi-Fi symbols (a dot with two
@@ -631,7 +660,7 @@ function makeObjects() {
     fakeGlow: glow(15, '#c8f05c', 0.5),
     matrixGlow: glow(14, '#2fd06a', 0.5),
     ballGlow: glow(8, '#ff6a3a', 0.6),
-    email,
+    email, bug,
     emailGlow: glow(10, '#ff4d5a', 0.7),
     exclaim: make(7, 11, 3, 10, (r) => {
       r.rect(1, 0, 5, 10, C.RED);
@@ -653,6 +682,8 @@ function makeObjects() {
       r.ellipse(9.5, 2.5, 2, 2, C.RED);
     }),
     ticket, ticketLarge, drink, pc, paper,
+    // Endringsprompt 13
+    ticketGold, ticketGoldGlow: glow(12, '#ffd84a', 0.7),
     // Endringsprompt 5
     ticketStale, ticketStaleLarge, piles, cloud,
     cloudGlow: glow(16, '#8fd3ff', 0.6),
@@ -686,7 +717,7 @@ function makeObjects() {
   // Red-tinted copies of every enemy projectile that can hurt: they blink between the two, so they are easy to spot.
   const RED = 'rgba(255, 48, 48, 0.8)';
   items.red = {
-    email: tinted(items.email, RED), ticket: tinted(items.ticketShot, RED), ticketSmall: tinted(items.ticketSmall, RED),
+    email: tinted(items.email, RED), bug: tinted(items.bug, RED), ticket: tinted(items.ticketShot, RED), ticketSmall: tinted(items.ticketSmall, RED),
     paper: tinted(items.sheet, RED), calendar: tinted(items.calendar, RED), cartridge: items.cartridge.map((c) => tinted(c, RED)),
     fishHook: tinted(items.fishHook, RED), herring: tinted(items.herring, RED), fishMail: tinted(items.fishMail, RED),
   };

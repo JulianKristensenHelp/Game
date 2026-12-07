@@ -3,7 +3,7 @@
 // Each lawyer is assembled from layers (skin, hair, hairstyle, age, body, clothes and accessories) with palette swaps,
 // so two lawyers rarely look alike. The looks are purely cosmetic and never affect gameplay.
 import { CONFIG } from './config.js';
-import { Raster, ramp, hex, toCanvas } from './pixel.js';
+import { Raster, ramp, hex, toCanvas, makeCanvas, ctx2d } from './pixel.js';
 import { Rng } from './utils.js';
 import { drawJohan, drawJohanPortrait, JOHAN_PALETTE } from './johan.js';
 import { drawFrida, drawFriend, FRIDA_PALETTE } from './frida.js';
@@ -16,7 +16,11 @@ const I = {
   OUT: 1, SKIN: 2, HAIR: 5, KL: 8, SHIRT: 11, ACC: 14, BELLY: 17, SHOES: 20, ITEM: 23, HIJ: 26,
   EYE: 29, MOUTH: 30, WHITE: 31, GLASSES: 32, GOLD: 33, BLUSH: 34, SWEAT: 35, OUT_LIGHT: 36, GRAY: 37, GREEN: 38,
   BELT: 39, SCREEN: 42, PURPLE: 43, BLUE: 44,
+  /** Endringsprompt 13 (the elite lawyers): eye colour, and a beard colour (+ shadow, light) separate from the hair. */
+  IRIS: 45, BEARD: 46,
 };
+/** Number of palette slots (the last ramp, BEARD, uses 46–48). */
+const PALETTE_SIZE = 49;
 
 // ---------- Colors ----------
 
@@ -69,6 +73,11 @@ export const TYPES = {
   /** Boss 3: Fiske-Frida (drawn in js/frida.js, 64 × 64) and her two friends (32 × 40). */
   frida: { w: 64, h: 64, rx: 12, ry: 12, kb: 30, kh: 16, legs: 6, shoes: 3, arm: 6, k: 2, item: 'none', clothes: 'none', margin: 2 },
   friend: { w: 32, h: 40, rx: 7, ry: 7, kb: 14, kh: 10, legs: 5, shoes: 2, arm: 3, k: 1, item: 'none', clothes: 'none', margin: 2 },
+  /**
+   * Endringsprompt 13: the elite lawyers – real colleagues, the size of the senior partner (32 × 40). Each person's
+   * clothes, item and features come from COLLEAGUE_LOOKS below (v.top, v.item …); a thin glow is baked around them.
+   */
+  colleague: { w: 32, h: 40, rx: 7, ry: 7, kb: 14, kh: 11, legs: 7, shoes: 2, arm: 4, k: 1, item: 'folder', clothes: 'dress', margin: 2 },
 };
 
 /** Extra frames for the bosses (after the normal walk/flash/happy frames): attack poses and the disappointed look. */
@@ -184,6 +193,48 @@ export const NORDIC = /** @type {(Variant & {skinHex: string, belt: string, shoe
   { ...COMMON, skin: 2, skinHex: '#e3b08c', style: 'short', hair: '#3a2a20', beard: 'beard', neck: 'none', clothes: '#ee7a1c', shirt: '#ee7a1c', accent: '#1c2547', pants: '#3a3d44', belt: '#1d1d22', shoes: '#25252b' },
 ]);
 
+/**
+ * Endringsprompt 13: the elite lawyers – real colleagues, drawn from reference photos that are never in the project.
+ * One look per person, in the order of CONFIG.colleagues.people (the figure variant is the person's index). Only
+ * friendly, recognisable features: hair, beard, glasses, eye colour and the clothes they wore in the photo.
+ * top = clothes style (dress = blazer/suit with the shirt in the V, shirt, blouse, sweater, zip, knitPolo),
+ * pattern = plaid/check in the accent colour, item = what they carry (openLaptop like the QA senders, laptop, folder).
+ * Martin Kvam's photo is in greyscale; he is drawn with light skin, blue eyes and brown hair as the brief says.
+ * Ond Johannes has no photo: his figure is made from Johannes's own pixel art (see Figures.evilSheet).
+ * @type {any[]}
+ */
+const CALM = { ...COMMON, face: 'calm', neck: 'none' };
+export const COLLEAGUE_LOOKS = [
+  // QA: Torill – dark blond hair pulled back, black glasses, black blazer over a white shirt, jeans
+  { ...CALM, id: 'torill', skin: 0, skinHex: '#f3cfb6', style: 'ponytail', hair: '#a5804c', glasses: true, top: 'dress', clothes: '#1f1f26', shirt: '#f4f6f8', pants: '#3f5f93', belt: '#5a3a22', accent: '#a5804c', item: 'openLaptop' },
+  // QA: Stian – blond hair swept up, black knitted polo, navy trousers
+  { ...CALM, id: 'stian', skin: 0, skinHex: '#f1c9a8', style: 'slickedBack', hair: '#dcb86c', top: 'knitPolo', clothes: '#1b1b21', shirt: '#1b1b21', pants: '#252e48', item: 'openLaptop' },
+  // QA: Katja – long dark hair, light blue shirt, black trousers
+  { ...CALM, id: 'katja', skin: 1, skinHex: '#ecc4a2', style: 'long', hair: '#2b1d18', top: 'shirt', clothes: '#cfe0f5', shirt: '#cfe0f5', pants: '#1d1d23', item: 'openLaptop' },
+  // QA: Ond Johannes – drawn from Johannes's pixel art (Figures.evilSheet); this entry only holds the place
+  { ...CALM, id: 'ondJohannes', evil: true, skin: 1, style: 'short', hair: 'blond', clothes: '#1b1b21', shirt: '#1b1b21', pants: '#1b1b21' },
+  // The Martins: Martin Sirnes Langtvet – ginger hair and beard, dark check blazer over a white T-shirt, jeans
+  { ...CALM, id: 'martinSL', skin: 0, skinHex: '#f2cdb0', style: 'short', hair: '#b8703a', beard: 'beard', beardHex: '#a35f2e', top: 'dress', pattern: 'check', clothes: '#3b3e45', shirt: '#f4f6f8', accent: '#7b5c3e', pants: '#6f88ab', item: 'laptop' },
+  // Martin Marelis Johnsen – short dark-blond hair, burgundy quarter-zip with a white collar, beige chinos
+  { ...CALM, id: 'martinMJ', skin: 0, skinHex: '#f0c7a6', style: 'short', hair: '#a8854f', top: 'zip', clothes: '#6d1f2f', shirt: '#f4f6f8', pants: '#c2a682', item: 'laptop' },
+  // Martin Kvam – brown tousled hair, full brown beard, blue eyes, a heather-blue sweater (his photo is greyscale)
+  { ...CALM, id: 'martinK', skin: 0, skinHex: '#f2cdb0', style: 'fringe', hair: '#6b4429', beard: 'beard', beardHex: '#5e3a22', eyeHex: '#3a86e0', top: 'sweater', clothes: '#55708f', shirt: '#55708f', pants: '#2e3440', item: 'laptop' },
+  // Infrastruktur: Daniel – long curly black hair and beard, navy suit and a blue shirt
+  { ...CALM, id: 'daniel', skin: 4, skinHex: '#a46d45', style: 'longCurly', hair: '#1c1615', beard: 'beard', beardHex: '#1c1615', top: 'dress', clothes: '#2b3f7c', shirt: '#5b79b8', pants: '#2b3f7c', belt: '#5a3a22', width: 1, height: 1, item: 'laptop' },
+  // Infrastruktur: Tom Stian – bald with a short white beard, blue-and-green plaid shirt, khaki trousers
+  { ...CALM, id: 'tomStian', skin: 1, skinHex: '#f0bf9f', style: 'bald', hair: '#c9b49a', beard: 'beard', beardHex: '#e6e0d6', top: 'shirt', pattern: 'plaid', clothes: '#3a6fc4', shirt: '#e8eef6', accent: '#2a9c86', pants: '#a8946a', width: 1, height: 1, item: 'laptop' },
+  // Front enders: Nils – short black hair, navy sweater, black trousers
+  { ...CALM, id: 'nils', skin: 2, skinHex: '#dba57c', style: 'short', hair: '#1c1615', top: 'sweater', clothes: '#1f2a4a', shirt: '#1f2a4a', pants: '#1d1d22', item: 'laptop' },
+  // Anders – blond hair swept up, dark glasses, a cream shirt, navy trousers with a dark belt
+  { ...CALM, id: 'anders', skin: 0, skinHex: '#f6d2b8', style: 'slickedBack', hair: '#e2c070', glasses: true, top: 'shirt', clothes: '#efe6cf', shirt: '#efe6cf', pants: '#24315a', belt: '#2a1f18', item: 'folder' },
+  // Bjørn Olof – short light-brown hair and stubble, navy blazer over a dark grey shirt, beige trousers
+  { ...CALM, id: 'bjornOlof', skin: 1, skinHex: '#efc4a2', style: 'short', hair: '#8a6a48', beard: 'stubble', beardHex: '#7a5a3a', top: 'dress', clothes: '#27304f', shirt: '#4a4a52', pants: '#b9a07c', item: 'folder' },
+  // Nathalie – long dark-brown hair with a middle part, a white blouse, a small necklace, light grey trousers
+  { ...CALM, id: 'nathalie', skin: 1, skinHex: '#eec29e', style: 'longPart', hair: '#3b2519', top: 'blouse', clothes: '#f6f4ef', shirt: '#f6f4ef', necklace: true, pants: '#b8b8be', item: 'folder' },
+  // Mona – curly auburn hair to the shoulders, a burgundy dress
+  { ...CALM, id: 'mona', skin: 0, skinHex: '#f3cdb2', style: 'curlyBob', hair: '#7c3f22', top: 'sweater', skirt: true, clothes: '#8e1f30', shirt: '#8e1f30', pants: '#8e1f30', item: 'folder' },
+];
+
 /** Boss 2 has no person to vary – one look. */
 const PRINTER_BOSS = /** @type {any[]} */ ([{ ...COMMON, skin: 0, style: 'bald', hair: 'black', neck: 'none', clothes: '#d9dde3', shirt: '#93d6a4', accent: '#3a4350', pants: '#2b2f38' }]);
 
@@ -205,7 +256,7 @@ function palette(v, type) {
   if (type === 'johan') return JOHAN_PALETTE.slice();
   if (type === 'frida' || type === 'friend') return FRIDA_PALETTE.slice();
   /** @type {(number[] | null)[]} */
-  const p = new Array(48).fill(null);
+  const p = new Array(PALETTE_SIZE).fill(null);
   const set = (i, color) => {
     const r = ramp(color);
     p[i] = r[0];
@@ -220,7 +271,11 @@ function palette(v, type) {
   set(I.BELLY, v.pants);
   set(I.SHOES, v.shoes ?? '#2b2220');
   set(I.BELT, v.belt ?? '#2b2220');
-  if (type === 'junior' || type === 'sender') set(I.ITEM, '#c3c9d2');
+  if (type === 'colleague') {
+    // Endringsprompt 13: the item follows what the person carries; the eyes and beard can have their own colours
+    set(I.ITEM, v.item === 'folder' ? '#6e4325' : '#c3c9d2');
+    set(I.BEARD, v.beardHex ?? HAIR_COLORS[v.hair] ?? v.hair);
+  } else if (type === 'junior' || type === 'sender') set(I.ITEM, '#c3c9d2');
   else if (type === 'printer') set(I.ITEM, '#ffffff');
   else if (type === 'printerBoss') set(I.ITEM, '#f6f6f0');
   else if (type === 'nordic') set(I.ITEM, '#b58a57');
@@ -240,6 +295,7 @@ function palette(v, type) {
   p[I.SCREEN] = hex('#8fd3ff');
   p[I.PURPLE] = hex('#c06bd8');
   p[I.BLUE] = hex('#3aa0ff');
+  p[I.IRIS] = hex(v.eyeHex ?? '#1d1626');
   if (type === 'printerBoss') {
     // the cartridge lamps: cyan, magenta, yellow, black
     p[I.BLUE] = hex('#19b5c9');
@@ -278,6 +334,9 @@ function drawFigure(type, v, frame, mirror = false) {
   const arm = still ? 0 : [0, -1, 0, 1][frame] * k;
   /** Friendly face (the playable characters and Johan) instead of a frustrated lawyer. */
   const friendly = type === 'nordic' && pose !== POSE.sad;
+  /** Endringsprompt 13: a person (the elite lawyers) can have their own clothes and item instead of the type's. */
+  const clothes = v.top ?? T.clothes;
+  const item = v.item ?? T.item;
 
   const bottom = T.h - T.margin;
   const legs = T.legs + v.height;
@@ -310,7 +369,17 @@ function drawFigure(type, v, frame, mirror = false) {
   const f = (x, y, c) => r.rect(cx + x * k, cy + y * k, k, k, c);
 
   // 1. Hair behind the head
-  if (v.style === 'long') {
+  if (v.style === 'longCurly' || v.style === 'curlyBob') {
+    // Endringsprompt 13: curly hair down to the shoulders (curlyBob) or well past them (longCurly), with a ragged edge
+    const lenPx = v.style === 'longCurly' ? ry + Math.round(ry * 1.1) : ry + Math.round(ry * 0.4);
+    const wide = v.style === 'longCurly' ? 2.5 : 2;
+    hairArea((x, y) => {
+      const dx = Math.abs(x + 0.5 - cx), dy = y + 0.5 - (cy - 1);
+      if (dy < 0) return false;
+      const edge = rx + wide - (dy > lenPx - 3 ? (dy - (lenPx - 3)) * 0.8 : 0) - ((x + y) % 3 === 0 ? 0.8 : 0);
+      return dx <= edge && dy <= lenPx - ((x * 5 + y) % 4 === 0 ? 1 : 0);
+    }, cx - rx - 4, cy - 1, cx + rx + 4, cy + lenPx + 1);
+  } else if (v.style === 'long' || v.style === 'longPart') {
     hairArea((x, y) => x >= cx - rx - 1 && x < cx + rx + 1 && y >= cy - 1 && y <= cy + ry + Math.round(ry * 0.9), cx - rx - 1, cy - 1, cx + rx + 1, cy + 2 * ry);
   } else if (v.style === 'afro') {
     hairArea((x, y) => inE(x, y, cx, cy - ry * 0.3, rx + 3 * k, ry + 2 * k), cx - rx - 4 * k, cy - 2 * ry, cx + rx + 4 * k, cy + ry);
@@ -353,7 +422,7 @@ function drawFigure(type, v, frame, mirror = false) {
     }
   }
   void body;
-  if (T.clothes === 'dress') {
+  if (clothes === 'dress') {
     // jacket lapels (V) with shirt
     const vh = Math.round(T.kh * 0.5);
     for (let y = 0; y < vh; y++) {
@@ -366,11 +435,11 @@ function drawFigure(type, v, frame, mirror = false) {
       r.rect(cx - 1, kTop + vh + 2, 2, 2, I.KL + 1);
       r.rect(cx - 1, kTop + vh + 6, 2, 2, I.KL + 1);
     }
-  } else if (T.clothes === 'cardigan') {
+  } else if (clothes === 'cardigan') {
     r.rect(cx - 1, kTop, 2, T.kh, I.SHIRT);
     r.px(cx + 1, kTop + 3, I.KL + 1);
     r.px(cx + 1, kTop + 6, I.KL + 1);
-  } else if (T.clothes === 'shirt') {
+  } else if (clothes === 'shirt') {
     // shirt (uses the clothes color) with collar and button row
     r.px(cx - 2, kTop, I.SHIRT + 2);
     r.px(cx + 1, kTop, I.SHIRT + 2);
@@ -378,10 +447,30 @@ function drawFigure(type, v, frame, mirror = false) {
     r.px(cx, kTop, I.SKIN);
     r.px(cx - 1, kTop + 3, I.KL + 1);
     r.px(cx - 1, kTop + 5, I.KL + 1);
-  } else if (T.clothes === 'sweater') {
+  } else if (clothes === 'sweater') {
     // sweater with round neck
     r.rect(cx - 2, kTop, 4, 1, I.KL + 1);
-  } else if (T.clothes === 'polo') {
+  } else if (clothes === 'zip') {
+    // Endringsprompt 13: a quarter-zip sweater with a shirt collar peeking out
+    // (the chin covers the top two rows in the middle, so the collar sits just under it)
+    r.rect(cx - 3, kTop + 2, 2, 1, I.SHIRT);
+    r.rect(cx + 1, kTop + 2, 2, 1, I.SHIRT);
+    r.rect(cx - 1, kTop + 2, 2, 1, I.KL + 1);
+    r.rect(cx - 1, kTop + 3, 1, 3, I.GRAY);
+  } else if (clothes === 'knitPolo') {
+    // Endringsprompt 13: a knitted polo – a small collar and a short button placket
+    r.rect(cx - 3, kTop + 2, 2, 1, I.KL + 2);
+    r.rect(cx + 1, kTop + 2, 2, 1, I.KL + 2);
+    r.rect(cx - 1, kTop + 2, 2, 1, I.SKIN);
+    r.rect(cx - 1, kTop + 3, 1, 3, I.KL + 1);
+  } else if (clothes === 'blouse') {
+    // Endringsprompt 13: a loose blouse with a small V at the neck and a row of buttons
+    // (the chin covers the top two rows in the middle, so the V goes a little lower than a collar)
+    r.rect(cx - 2, kTop, 4, 3, I.SKIN);
+    r.rect(cx - 1, kTop + 3, 2, 1, I.SKIN);
+    r.px(cx - 1, kTop + 5, I.KL + 1);
+    r.px(cx - 1, kTop + 8, I.KL + 1);
+  } else if (clothes === 'polo') {
     // The Nørdic consultant's polo shirt: collar, button placket, own logo «{N}» and the name across the chest
     r.rect(cx - 6, kTop, 4, 2, I.KL + 2);
     r.rect(cx + 2, kTop, 4, 2, I.KL + 1);
@@ -391,6 +480,21 @@ function drawFigure(type, v, frame, mirror = false) {
     r.px(cx - 1, kTop + 4, I.ACC);
     texts.push(['{N}', kV + 3, kTop + 2, I.ACC], ['NØRDIC', cx - 12, kTop + 9, I.ACC]);
     r.rect(kV, legsTop - 1, kb, 2, I.KL + 1);
+  }
+  // Endringsprompt 13: a checked pattern (a plaid shirt or a check blazer) in the accent colour, and a small necklace
+  if (v.pattern === 'plaid' || v.pattern === 'check') {
+    const step = v.pattern === 'plaid' ? 3 : 4;
+    for (let y = kTop + 1; y < legsTop; y++) for (let x = Math.floor(kV) + 1; x < kH - 1; x++) {
+      const c = r.get(x, y);
+      if (c !== I.KL && c !== I.KL + 1 && c !== I.KL + 2) continue;
+      const row = (y - kTop) % step === 0, col = (x - Math.floor(kV)) % step === 0;
+      if (row || col) r.px(x, y, row && col ? I.ACC + 1 : v.pattern === 'plaid' && row ? I.SHIRT : I.ACC);
+    }
+  }
+  if (v.necklace) {
+    r.px(cx - 2, kTop + 2, I.GOLD);
+    r.px(cx + 1, kTop + 2, I.GOLD);
+    r.rect(cx - 1, kTop + 3, 2, 1, I.GOLD);
   }
   // Tie or scarf
   if (v.neck === 'tie') {
@@ -419,7 +523,7 @@ function drawFigure(type, v, frame, mirror = false) {
     return y0 + armLength + dy;
   };
   const lArmX = Math.floor(kV) - ab, rArmX = Math.ceil(kH);
-  if (T.item === 'laptop' && pose < 0) {
+  if (item === 'laptop' && pose < 0) {
     // laptop under right arm
     const ly = kTop + 3 * k;
     r.rect(rArmX - 3 * k, ly, ab + 6 * k, 2 * k, I.ITEM);
@@ -506,7 +610,7 @@ function drawFigure(type, v, frame, mirror = false) {
     if (!happy) drawArm(lArmX, arm);
     rHandBottom = drawArm(rArmX, -arm);
   }
-  if (T.item === 'folder') {
+  if (item === 'folder') {
     const mb = 6 * k, mh = 5 * k;
     const mx = rArmX + Math.floor(ab / 2) - Math.floor(mb / 2), my = rHandBottom + k;
     r.rect(mx + 2 * k, my - k, mb - 4 * k, k, I.ITEM + 1);
@@ -514,7 +618,7 @@ function drawFigure(type, v, frame, mirror = false) {
     r.rect(mx, my, mb, k, I.ITEM + 2);
     r.rect(mx, my + mh - k, mb, k, I.ITEM + 1);
     r.rect(mx + mb / 2 - k / 2, my + k, k, k, I.GOLD);
-  } else if (T.item === 'paper') {
+  } else if (item === 'paper') {
     // stack of papers in front of the body, held with both hands
     const py = kTop + T.kh - 6;
     for (let i = 0; i < 3; i++) r.rect(kV + 1 + (i % 2), py + i, kb - 3, 1, I.ITEM);
@@ -523,7 +627,7 @@ function drawFigure(type, v, frame, mirror = false) {
     r.rect(kV + 1, py + 6, kb - 2, 1, I.ITEM + 1);
     r.rect(kV, py + 3, 2, 2, I.SKIN);
     r.rect(kH - 2, py + 3, 2, 2, I.SKIN);
-  } else if (T.item === 'openLaptop') {
+  } else if (item === 'openLaptop') {
     // open laptop held in front of the chest (the lid faces us)
     const ly = kTop + 1;
     r.rect(cx - 6, ly, 12, 7, I.ITEM);
@@ -549,10 +653,16 @@ function drawFigure(type, v, frame, mirror = false) {
     r.rect(kH - 1, kTop, 2, 3 * k, I.HIJ + 1);
   }
 
-  // 6. Beard
+  // 6. Beard (Endringsprompt 13: the elite lawyers have their own beard colour, and a short stubble)
+  const own = type === 'colleague';
+  const beardPx = (x, y) => (own ? r.px(x, y, x + 0.5 > cx + rx * 0.35 ? I.BEARD + 1 : I.BEARD) : hairPx(x, y));
   if (v.beard === 'beard') {
     for (let y = cy; y <= cy + ry + 1; y++) for (let x = cx - rx; x <= cx + rx; x++) {
-      if (inE(x, y, cx, cy, rx, ry + 0.8 * k) && y + 0.5 >= cy + ry * 0.25 && Math.abs(x + 0.5 - cx) <= rx - 0.5) hairPx(x, y);
+      if (inE(x, y, cx, cy, rx, ry + 0.8 * k) && y + 0.5 >= cy + ry * 0.25 && Math.abs(x + 0.5 - cx) <= rx - 0.5) beardPx(x, y);
+    }
+  } else if (v.beard === 'stubble') {
+    for (let y = cy; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+      if (inE(x, y, cx, cy, rx, ry) && y + 0.5 >= cy + ry * 0.4 && Math.abs(x + 0.5 - cx) <= rx - 1 && (x + y) % 2 === 0) r.px(x, y, I.BEARD + 1);
     }
   }
 
@@ -560,10 +670,11 @@ function drawFigure(type, v, frame, mirror = false) {
   const ex = Math.round((rx / k) * 0.45);
   const eyeL = -ex, eyeR = ex - 1;
   if (!happy) {
+    // (Endringsprompt 13: a person with coloured eyes gets the colour in the lower eye pixel)
     f(eyeL, 0, I.EYE);
-    f(eyeL, 1, I.EYE);
+    f(eyeL, 1, v.eyeHex ? I.IRIS : I.EYE);
     f(eyeR, 0, I.EYE);
-    f(eyeR, 1, I.EYE);
+    f(eyeR, 1, v.eyeHex ? I.IRIS : I.EYE);
     if (k > 1) {
       r.px(cx + eyeL * k, cy, I.WHITE);
       r.px(cx + eyeR * k, cy, I.WHITE);
@@ -587,6 +698,12 @@ function drawFigure(type, v, frame, mirror = false) {
     f(0, 3, I.MOUTH);
     f(-2, 4, I.MOUTH);
     f(1, 4, I.MOUTH);
+  } else if (v.face === 'calm' && !happy) {
+    // Endringsprompt 13: the elite lawyers are real colleagues – a calm, friendly face (straight brows, small mouth)
+    // instead of the frustrated one, so nobody is drawn as angry
+    for (const ox of [eyeL, eyeR]) r.rect(cx + (ox - 1) * k + (ox === eyeL ? 1 : 0), cy - 2 * k, 2 * k, 1, H + 1);
+    f(-1, 3, I.MOUTH);
+    f(0, 3, I.MOUTH);
   } else if (!happy) {
     // stressed and frustrated: furrowed brows and mouth corners down
     f(eyeL - 1, -3, I.EYE);
@@ -623,6 +740,9 @@ function drawFigure(type, v, frame, mirror = false) {
     f(-1, 2, H + 1);
     f(0, 2, H + 1);
     f(1, 2, H);
+  } else if (own && v.beard === 'beard') {
+    // a full beard on an elite lawyer has a moustache over the mouth
+    for (let x = -2; x <= 1; x++) f(x, 2, x === 1 ? I.BEARD + 1 : I.BEARD);
   }
 
   // 8. Hair in front
@@ -630,6 +750,21 @@ function drawFigure(type, v, frame, mirror = false) {
     case 'short': cap(0.35, -1); break;
     case 'bob': cap(0.3, ry * 0.6); break;
     case 'long': cap(0.3, ry); break;
+    case 'longPart':
+      // Endringsprompt 13: long hair with a middle part
+      cap(0.28, ry, 1.1);
+      r.rect(cx - 1, cy - ry - 1, 1, Math.round(ry * 0.5), I.SKIN + 1);
+      break;
+    case 'longCurly':
+    case 'curlyBob':
+      // Endringsprompt 13: the curly top for the curly hair that falls to (or past) the shoulders
+      hairArea((x, y) => {
+        const inside = inE(x, y, cx, cy, rx + 1.6, ry + 1.6) || (inE(x, y, cx, cy, rx + 2.4, ry + 2.4) && (x + y) % 3 === 0);
+        if (!inside) return false;
+        return y + 0.5 <= cy - ry * 0.3 || (Math.abs(x + 0.5 - cx) >= rx - 1.4 * k && y + 0.5 <= cy + 3);
+      }, cx - rx - 3, cy - ry - 3, cx + rx + 3, cy + 4);
+      for (let y = cy - ry - 2; y < cy + ry; y += 2) for (let x = cx - rx - 3; x < cx + rx + 3; x += 3) if (r.get(x + (y % 4 === 0 ? 1 : 0), y) === H) r.px(x + (y % 4 === 0 ? 1 : 0), y, H + 1);
+      break;
     case 'ponytail': cap(0.35, -1); break;
     case 'bun': cap(0.4, -2); break;
     case 'curly':
@@ -890,10 +1025,115 @@ const leftFacing = (type, v, frame, r) => (HAS_TEXT.includes(type) ? drawAny(typ
  * @property {number} ay
  * @property {{canvas: HTMLCanvasElement, sy: number, h: number} | null} [shadowed] the same row in an atlas where the
  *   floor shadow is already under the walk and flash frames (same frame width; h is a little taller than the figure)
+ * @property {number} [top] the first drawn row of the figure (Endringsprompt 13: where the name tag goes)
  */
 
 /** Extra rows under each figure in the shadowed atlas (the largest shadow reaches one pixel below the frame). */
 const SHADOW_PAD = 2;
+
+/**
+ * Endringsprompt 13: a glow around a figure, baked into the image – every empty pixel next to a drawn one (also
+ * diagonally) gets the colour at «alpha»; with rings = 2 a fainter second ring follows. Looks only.
+ * @param {ImageData} img @param {number} w @param {number} h @param {string} color @param {number} alpha @param {number} rings
+ */
+function addGlow(img, w, h, color, alpha, rings) {
+  const [cr, cg, cb] = hex(color);
+  const d = img.data;
+  let filled = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) filled[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+  for (let ring = 0; ring < rings; ring++) {
+    const a = Math.round(255 * alpha * (ring === 0 ? 1 : 0.45));
+    const next = filled.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (filled[i]) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && filled[ny * w + nx]) {
+          near = true;
+          break;
+        }
+      }
+      if (!near) continue;
+      d[i * 4] = cr;
+      d[i * 4 + 1] = cg;
+      d[i * 4 + 2] = cb;
+      d[i * 4 + 3] = a;
+      next[i] = 1;
+    }
+    filled = next;
+  }
+}
+
+/**
+ * Endringsprompt 13: Ond Johannes's colours – Johannes's standard figure (assets/skins/person3_johannes, skin 0) with
+ * these exact colours swapped: the clothes and shirt go dark, the green eyes and the owl's yellow eyes go red.
+ * Keys are the colours in the client's image; a colour that is not in it is simply never matched.
+ */
+const EVIL_COLORS = {
+  '3a3c34': '17141c', '6a6c60': '2c2433', 'a6a99a': '3d3247', '878a7c': '342a3d', // jacket and trousers
+  f2f2ee: '6a1a26', c4c4be: '4a1620', // shirt and collar: dark red
+  '2c5834': '7a0c18', '649a5c': 'ff3b3b', // eyes: red
+  ecbe40: 'ff3b3b', // the owl's eyes: red
+};
+
+/** Writes one pixel of an ImageData (hex colour, or null for transparent). */
+function setPx(img, x, y, color) {
+  const i = (y * img.width + x) * 4;
+  if (!color) {
+    img.data[i + 3] = 0;
+    return;
+  }
+  const [r, g, b] = hex(color);
+  img.data[i] = r;
+  img.data[i + 1] = g;
+  img.data[i + 2] = b;
+  img.data[i + 3] = 255;
+}
+
+/**
+ * Turns Johannes's 32 × 32 figure into Ond Johannes (in place). Standing: angled brows and a lopsided, sly grin.
+ * Happy: closed eyes, a smile and a thumbs up with his left hand beside the head (the hanging arm is taken away).
+ * The pixel positions are those of the client's image (face rows 9–15, left arm columns 9–10).
+ * @param {ImageData} img @param {boolean} happy
+ */
+function evilRecolor(img, happy) {
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const key = ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).padStart(6, '0');
+    const to = EVIL_COLORS[key];
+    if (to) setPx(img, (i / 4) % img.width, Math.floor(i / 4 / img.width), '#' + to);
+  }
+  const DARK = '#2a1810', MOUTH = '#5a1a1a', SKIN = '#eebb96';
+  if (!happy) {
+    // brows slanting down toward the nose, and a grin that goes up on one side
+    setPx(img, 12, 9, DARK);
+    setPx(img, 19, 9, DARK);
+    for (let x = 14; x <= 17; x++) setPx(img, x, 15, MOUTH);
+    setPx(img, 18, 14, MOUTH);
+    return;
+  }
+  // happy: eyes closed (the iris row becomes skin), a smile, and a thumbs up
+  for (const x of [12, 13, 18, 19]) setPx(img, x, 11, SKIN);
+  setPx(img, 14, 14, MOUTH);
+  setPx(img, 15, 15, MOUTH);
+  setPx(img, 16, 15, MOUTH);
+  setPx(img, 17, 14, MOUTH);
+  for (let y = 19; y <= 23; y++) for (const x of [9, 10]) setPx(img, x, y, null);
+  const hand = ['..O...', '.OSO..', '.OSOO.', 'OSSSSO', 'OSSSDO', 'OSSSDO', '.OOOO.', '.OKKO.', '..OKKO', '...OKK'];
+  const col = { O: '#24140c', S: SKIN, D: '#d39470', K: '#2c2433' };
+  hand.forEach((row, dy) => [...row].forEach((c, dx) => {
+    if (c !== '.') setPx(img, 3 + dx, 9 + dy, col[c]);
+  }));
+}
+
+/** The first row with a drawn pixel in the first frame of a strip (the top of the head; for name tags). */
+function topRow(strip, w, h) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (strip.get(x, y)) return y;
+  return 0;
+}
 
 export class Figures {
   constructor() {
@@ -909,6 +1149,8 @@ export class Figures {
     this.variants.printerBoss = PRINTER_BOSS;
     this.variants.frida = [{ fridaVariant: 0 }];
     this.variants.friend = [{ friendVariant: 0 }, { friendVariant: 1 }];
+    /** Endringsprompt 13: the elite lawyers, one look per person (variant = the person's index). */
+    this.variants.colleague = COLLEAGUE_LOOKS;
     /** @type {Map<number | string, HTMLCanvasElement>} */
     this.portraits = new Map();
     /** Pose frames for the bosses. @type {Map<string, Sheet>} */
@@ -953,6 +1195,12 @@ export class Figures {
     const list = this.variants[type];
     const vi = variant % list.length;
     const v = list[vi];
+    // Endringsprompt 13: Ond Johannes is made from Johannes's own pixel art, not drawn here
+    if (type === 'colleague' && v.evil) {
+      a = this.evilSheet();
+      made.set(variant, a);
+      return a;
+    }
     const T = TYPES[type];
     const strip = new Raster(T.w * TILE.count, T.h);
     /** The flash frames are drawn with a lighter palette (not fully white), so the figure is still recognizable. */
@@ -991,6 +1239,8 @@ export class Figures {
       frame.data[i * 4 + 2] = f[2];
       frame.data[i * 4 + 3] = 255;
     }
+    // Endringsprompt 13: the elite lawyers get a thin gold glow baked around the figure (no cost while drawing)
+    if (type === 'colleague') addGlow(frame, W, T.h, CONFIG.colleagues.glow.color, CONFIG.colleagues.glow.alpha, 1);
     mctx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
     mctx.putImageData(frame, 0, 0);
     let at = this.atlas.get(type);
@@ -1002,7 +1252,7 @@ export class Figures {
       this.atlas.set(type, at);
     }
     at.ctx.drawImage(scratchCanvas, 0, 0, W, T.h, 0, vi * T.h, W, T.h);
-    a = { canvas: at.canvas, sy: vi * T.h, w: T.w, h: T.h, ax, ay, shadowed: null };
+    a = { canvas: at.canvas, sy: vi * T.h, w: T.w, h: T.h, ax, ay, shadowed: null, top: topRow(strip, T.w, T.h) };
     // The same row once more with the floor shadow already under the walk and flash frames (both directions), so the
     // renderer draws a lawyer with one copy instead of two. The happy frame has no shadow, as before.
     const sh = this.shadows[type];
@@ -1086,7 +1336,15 @@ export class Figures {
    * follows the dip exactly.
    */
   playerSheet(i, skin = 0) {
-    const img = this.images[i][skin].sprite;
+    return this.sheetFromImage(this.images[i][skin].sprite);
+  }
+
+  /**
+   * The sheet-making of playerSheet for any 32 × 32 figure image (Endringsprompt 13: also used for Ond Johannes).
+   * @param {CanvasImageSource} img the standing figure (frame 0) @param {CanvasImageSource} [happy] the happy frame
+   *   (default: the image itself, as for the playable characters)
+   */
+  sheetFromImage(img, happy = img) {
     const S = 32, LEGS = 27, BOTTOM = 31;
     const canvas = document.createElement('canvas');
     canvas.width = S * TILE.count;
@@ -1108,7 +1366,7 @@ export class Figures {
       }
     };
     for (let f = 0; f < 4; f++) walkFrame(ctx, f, f * S);
-    ctx.drawImage(img, 0, 0, S, S, TILE.happy * S, 0, S, S);
+    ctx.drawImage(happy, 0, 0, S, S, TILE.happy * S, 0, S, S);
     // flash: white silhouettes of the walk frames
     for (let f = 0; f < 4; f++) {
       const t = document.createElement('canvas');
@@ -1130,6 +1388,35 @@ export class Figures {
       ctx.restore();
     }
     return { canvas, sy: 0, w: S, h: S, ax: 16, ay: 20 };
+  }
+
+  /**
+   * Endringsprompt 13: Ond Johannes, the «evil twin» elite lawyer. Made from Johannes's own standard figure (with his
+   * new hair and the owl), recoloured: darker clothes, red eyes, red owl eyes and a sly grin. The happy frame has a
+   * smile and a thumbs up like the other lawyers, and a faint dark aura is baked around him instead of the gold glow.
+   */
+  evilSheet() {
+    const S = 32;
+    const ci = Math.max(0, CONFIG.characters.findIndex((k) => k.person === 'person3'));
+    const src = this.images[ci]?.[0]?.sprite;
+    const stand = makeCanvas(S, S), happy = makeCanvas(S, S);
+    if (src) {
+      for (const [c, isHappy] of /** @type {[HTMLCanvasElement, boolean][]} */ ([[stand, false], [happy, true]])) {
+        const x = ctx2d(c);
+        x.drawImage(src, 0, 0);
+        const img = x.getImageData(0, 0, S, S);
+        evilRecolor(img, isHappy);
+        x.putImageData(img, 0, 0);
+      }
+    }
+    const a = this.sheetFromImage(stand, happy);
+    // the dark aura around every frame (two rings, the outer one fainter)
+    const ctx = ctx2d(a.canvas);
+    const all = ctx.getImageData(0, 0, a.canvas.width, a.canvas.height);
+    const G = CONFIG.colleagues.glow;
+    addGlow(all, a.canvas.width, a.canvas.height, G.evilColor, G.evilAlpha, 2);
+    ctx.putImageData(all, 0, 0);
+    return { ...a, top: 1 };
   }
 
   /** Portrait (64 × 64) of character no. i (0–3) in skin no. skin (0–3): the client's image as it is. */

@@ -8,14 +8,14 @@ import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Sound } from './sound.js';
 import { Settings } from './settings.js';
-import { fetchLeaderboard, submitScore } from './leaderboard.js';
+import { fetchLeaderboard, submitScore, submitRun, fetchStats } from './leaderboard.js';
 import { multiplier } from './score.js';
 import { spawnEnemy, spawnRate, frustrationFactor } from './enemies.js';
 import { icon, iconElement } from './icons.js';
 import { xpNeeded } from './score.js';
 import { MatrixIntro } from './matrixfx.js';
 import { Jumpscare } from './jumpscare.js';
-import { capViolations } from './upgrades.js';
+import { capViolations, weaponLevel } from './upgrades.js';
 import { playBotRound, botReport, testSeed } from './bot.js';
 import * as ui from './ui.js';
 
@@ -435,6 +435,7 @@ function showEnd() {
   el('hudButtons').hidden = true;
   // Saving only happens now – never during play.
   if (!game.debug.used) ui.saveCombinations(game.stat.combinations);
+  sendRunStatistics(game);
   const k = CONFIG.characters[game.character];
   const sp = /** @type {HTMLCanvasElement} */ (el('endPortrait'));
   const spc = /** @type {CanvasRenderingContext2D} */ (sp.getContext('2d'));
@@ -460,6 +461,22 @@ function showEnd() {
   el('submitStatus').textContent = canSend ? '' : 'Debug-runder sendes ikke inn til topplisten.';
   ui.showScreen('gameOver');
   loadLeaderboard(el('endList'));
+}
+
+/**
+ * Endringsprompt 13: every finished run goes to the anonymous statistics, with or without a name – but never a run in
+ * debug mode (debug tools, the stress test, the in-game bot, a replayed seed). Sent once per run; failures are ignored.
+ * @param {Game} s
+ */
+function sendRunStatistics(s) {
+  if (DEBUG || s.debug.used || s.statisticsSent) return;
+  s.statisticsSent = true;
+  submitRun({
+    date: s.date, character: CONFIG.characters[s.character].id, skin: s.skin, time: Math.round(s.time), score: s.score, helped: s.helped,
+    weapons: s.player.weapons.map((w) => ({ id: w.id, level: weaponLevel(w), evo: !!w.evo })),
+    passives: s.player.passives.map((p) => ({ id: p.id, level: p.level })),
+    combos: [...new Set(s.stat.combinations)],
+  }).catch(() => {});
 }
 
 async function loadLeaderboard(holder) {
@@ -628,6 +645,8 @@ function handleEvents() {
       case 'cloudSpawned': if (game.stat.cloudSyncs === 0) hud.showBanner(CONFIG.cloudSync.spawnText, 'gold', 3500); break;
       case 'cloudSync': sound.play('cloudSync'); hud.showBanner(CONFIG.cloudSync.pickText, 'gold', 2200); break;
       case 'done': if (!settings.v.jumpscare && !game.fired) sound.play('done'); break;
+      // Endringsprompt 13: all three Martins helped in time
+      case 'martinCombo': sound.play('bonus'); hud.showBanner(CONFIG.colleagues.groups.martins.comboText, 'gold', 2600); break;
       default:
         if (name.startsWith('boss:')) {
           // Each boss gets its own introduction (Johan a bigger one, with the portrait and a darker screen)
@@ -885,6 +904,39 @@ el('soundButton').addEventListener('click', swapSound);
 el('startSound').addEventListener('click', swapSound);
 el('pauseSound').addEventListener('click', swapSound);
 el('startSettings').addEventListener('click', () => openSettings('start'));
+
+// Endringsprompt 13: the anonymous statistics page, «I dag» / «Totalt»
+let statsPeriod = /** @type {'today'|'all'} */ ('today');
+let statsRequest = 0;
+async function showStatistics(period = statsPeriod) {
+  statsPeriod = period;
+  mode = 'statistics';
+  ui.showScreen('statistics');
+  for (const [id, p] of [['statsToday', 'today'], ['statsAll', 'all']]) {
+    el(id).classList.toggle('on', p === period);
+    el(id).setAttribute('aria-checked', String(p === period));
+  }
+  const body = el('statsBody');
+  const req = ++statsRequest;
+  ui.drawStatistics(body, 'loading');
+  let data = null;
+  try {
+    data = await fetchStats(period);
+  } catch {
+    /* the page shows a friendly message instead */
+  }
+  // a newer request (the other tab) or leaving the page wins
+  if (req === statsRequest && mode === 'statistics') ui.drawStatistics(body, data);
+}
+function closeStatistics() {
+  statsRequest++;
+  toStart();
+  /** @type {HTMLElement} */ (el('startStats')).focus();
+}
+el('startStats').addEventListener('click', () => showStatistics());
+el('statsToday').addEventListener('click', () => showStatistics('today'));
+el('statsAll').addEventListener('click', () => showStatistics('all'));
+el('statsBack').addEventListener('click', closeStatistics);
 el('pauseSettings').addEventListener('click', () => openSettings('pause'));
 el('settingsBack').addEventListener('click', closeSettings);
 el('nameForm').addEventListener('submit', submit);
@@ -952,6 +1004,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'game') pause();
     else if (mode === 'pause') resume();
     else if (mode === 'settings' && e.code === 'Escape') closeSettings();
+    else if (mode === 'statistics' && e.code === 'Escape') closeStatistics();
   } else if (mode === 'levelUp' && /^(Digit|Numpad)[1-4]$/.test(e.code)) {
     chooseCard(Number(e.code.slice(-1)) - 1);
   } else if (mode === 'levelUp' && e.code === 'KeyR') {
@@ -1237,6 +1290,22 @@ function showDebug() {
 
 if (DEBUG) {
   el('debug').hidden = false;
+  // Endringsprompt 13: one button per elite lawyer (one for the three Martins), made from the data
+  {
+    const box = /** @type {HTMLElement} */ (document.querySelector('#debug .debugButtons'));
+    const stress = box.querySelector('[data-d="stress"]');
+    let martins = false;
+    for (const p of CONFIG.colleagues.people) {
+      if (p.group === 'martins') {
+        if (martins) continue;
+        martins = true;
+      }
+      const b = document.createElement('button');
+      b.dataset.d = 'colleague:' + p.id;
+      b.textContent = 'Elite: ' + (p.group === 'martins' ? CONFIG.colleagues.groups.martins.name : p.tag);
+      box.insertBefore(b, stress);
+    }
+  }
   el('debug').addEventListener('click', (e) => {
     const d = /** @type {HTMLElement} */ (e.target).dataset?.d;
     if (!d) return;
@@ -1285,6 +1354,7 @@ if (DEBUG) {
         spawnEnemy(game, i % 7 === 0 ? 'senior' : 'junior', p.x + Math.cos(a) * (200 + (i % 5) * 20), p.y + Math.sin(a) * (200 + (i % 5) * 20));
       }
     } else if (d.startsWith('capture:')) game.debugCapture(d.slice(8));
+    else if (d.startsWith('colleague:')) game.debugColleague(d.slice(10));
     else game.debugSpawn(d);
     hud.iconsChanged();
     handleEvents();

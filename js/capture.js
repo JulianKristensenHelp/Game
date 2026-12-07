@@ -20,7 +20,7 @@ export const CAPTURE_IDS = Object.keys(C.defs);
  * @property {string} id
  * @property {number} x centre of the circle
  * @property {number} y
- * @property {number} left seconds left to take the point
+ * @property {number} left seconds left to take the point (paused while the player is inside, Endringsprompt 13)
  * @property {number} progress seconds held (0 … CONFIG.capture.holdTime)
  * @property {boolean} started the player has stepped in at least once (the extra flock has been sent)
  * @property {boolean} inside the player stands in the circle right now
@@ -102,9 +102,11 @@ export function updateCapture(s, dt) {
 function runCapture(s, a, dt) {
   const p = s.player;
   const R = captureRadius(a);
-  a.left -= dt;
   // Endringsprompt 6: only the player counts – lawyers in the circle do not stop the progress
   a.inside = (p.x - a.x) ** 2 + (p.y - a.y) ** 2 < R * R;
+  // Endringsprompt 13: the deadline stands still while the player is in the circle, so an event never expires
+  // under the player's feet. It only counts down while the player is outside.
+  if (!a.inside) a.left -= dt;
   if (a.inside) {
     if (!a.started) {
       a.started = true;

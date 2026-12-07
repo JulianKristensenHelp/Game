@@ -211,26 +211,36 @@ export function mouseSize(t, area) {
   return Math.min(V.mouse.maxSize, t.size * area);
 }
 
+/**
+ * A ring's distance from the player right now (Endringsprompt 13): the fixed track × «Ekstra RAM». No card or
+ * rarity changes it – only the area passive, and it scales the outer and inner ring alike. Shared by the logic,
+ * the renderer, the bot and the stat sheet.
+ * @param {number} track the ring's base distance (t.track or CONFIG.weapons.mouse.innerTrack) @param {number} area
+ */
+export function mouseTrack(track, area) {
+  return track * area;
+}
+
 /** True when Trådløse mus has its inner ring: from level «innerLevel», and always as Musematta (Endringsprompt 12). */
 export function mouseInnerRing(w) {
   return w.evo || 1 + w.picks >= V.mouse.innerLevel;
 }
 
 /**
- * Trådløse mus (wireless mice): mice orbit on a FIXED track (Endringsprompt 12: no upgrade or passive moves it, so
- * the ring stays tight around the player). From level 5 an inner ring turns the other way, closer to the player.
- * Hits in a ring, not right around the player. Both rings share the lawyers' hit pause.
+ * Trådløse mus (wireless mice): mice orbit on a FIXED track (Endringsprompt 12: no upgrade moves it, so the ring
+ * stays tight around the player; Endringsprompt 13: only «Ekstra RAM» scales it). From level 5 an inner ring turns
+ * the other way, closer to the player. Hits in a ring, not right around the player. Both rings share the hit pause.
  */
 function updateMouse(s, w, t, dt) {
   const p = s.player;
   const turn = t.rotation * p.mod.duration * dt;
   w.angle = (w.angle + turn) % TAU;
   const size = mouseSize(t, p.mod.area);
-  mouseRing(s, t, w.angle, t.track, size);
+  mouseRing(s, t, w.angle, mouseTrack(t.track, p.mod.area), size);
   if (mouseInnerRing(w)) {
     // (w.aim is free on the mouse, so it holds the inner ring's angle; it turns the other way)
     w.aim = (w.aim - turn) % TAU;
-    mouseRing(s, t, w.aim, V.mouse.innerTrack, size);
+    mouseRing(s, t, w.aim, mouseTrack(V.mouse.innerTrack, p.mod.area), size);
   }
 }
 

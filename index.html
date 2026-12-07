@@ -51,6 +51,7 @@
         </section>
       </div>
       <div class="buttonRow">
+        <button id="startStats" class="link">Statistikk</button>
         <button id="startSettings" class="link">Innstillinger</button>
         <button id="startSound" class="link">Lyd er av</button>
       </div>
@@ -77,6 +78,20 @@
       <button id="introSkip" type="button" class="primary">Hopp over (Esc)</button>
     </div>
     <p id="introError" class="introError" hidden>Introvideoen kunne ikke spilles av her.</p>
+  </div>
+
+  <!-- Endringsprompt 13: the anonymous statistics page (counted on the server, never who played what) -->
+  <div id="statistics" class="screen" hidden>
+    <div class="panel wide">
+      <h2>Statistikk</h2>
+      <div class="periodToggle" role="radiogroup" aria-label="Periode">
+        <button id="statsToday" type="button" role="radio" aria-checked="true">I dag</button>
+        <button id="statsAll" type="button" role="radio" aria-checked="false">Totalt</button>
+      </div>
+      <div id="statsBody" class="statsBody" aria-live="polite"></div>
+      <p class="muted small">Helt anonymt: bare hva som ble spilt telles, aldri hvem. Debug-runder telles ikke.</p>
+      <button id="statsBack" class="large primary" type="button">Tilbake (Esc)</button>
+    </div>
   </div>
 
   <!-- Character select -->

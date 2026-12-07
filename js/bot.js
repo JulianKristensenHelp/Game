@@ -7,7 +7,7 @@ import { Game } from './game.js';
 import { CONFIG } from './config.js';
 import { Rng } from './utils.js';
 import { INSIDE } from './map.js';
-import { weaponStats } from './weapons.js';
+import { weaponStats, mouseTrack } from './weapons.js';
 import { weaponMaxed } from './upgrades.js';
 import { captureRadius } from './capture.js';
 
@@ -87,8 +87,8 @@ export function makeBot(skill, seed, focus = false) {
         const t = weaponStats(w);
         if (w.id === 'powerCycle') wanted = Math.min(wanted, t.radius * p.mod.area);
         else if (w.id === 'hdmi') wanted = Math.min(wanted, t.lengthPx * p.mod.area);
-        // (the mice's track is fixed, Endringsprompt 12: «Ekstra RAM» does not move it)
-        else if (w.id === 'mouse') wanted = Math.min(wanted, t.track);
+        // (the mice's track is fixed, Endringsprompt 12, but «Ekstra RAM» scales it, Endringsprompt 13)
+        else if (w.id === 'mouse') wanted = Math.min(wanted, mouseTrack(t.track, p.mod.area));
         else if (w.id === 'ctrlz' && w.evo) wanted = Math.min(wanted, t.radius * p.mod.area);
       }
       if (nearest > wanted * 0.9 + 8 && nearest < 220) {
@@ -217,6 +217,7 @@ export function playBotRound(o) {
     help, held, offers: s.offerLog, character: s.character,
     build: s.player.weapons.map((w) => (w.evo ? 'evo:' : '') + w.id),
     levelAt, xpLog: { ...s.xpLog }, levelsBy: { ...s.levelsBy }, upgradesBy: { ...s.upgradesBy },
+    colleagues: s.stat.colleaguesHelped, martinCombos: s.stat.martinCombos,
   };
 }
 
@@ -249,6 +250,8 @@ export function botReport(rounds, title = 'Bot-test') {
     lv.push(`${m}:${(alive.reduce((x, r) => x + r.levelAt[m - 1], 0) / alive.length).toFixed(1).replace('.', ',')}`);
   }
   out.push(`Spillernivå ved hvert minutt (minutt:nivå): ${lv.join(' ')}`);
+  // Endringsprompt 13: the elite lawyers helped, and the Martin combos, per round
+  out.push(`Elite-advokater hjulpet per runde: ${(rounds.reduce((a, r) => a + (r.colleagues ?? 0), 0) / n).toFixed(1).replace('.', ',')} · MARTIN-KOMBO per runde: ${(rounds.reduce((a, r) => a + (r.martinCombos ?? 0), 0) / n).toFixed(2).replace('.', ',')}`);
   // Endringsprompt 7: where the experience and the levels came from, summed over all rounds
   const xs = /** @type {Record<string, number>} */ ({});
   let byXp = 0, byCap = 0, byCard = 0, byPack = 0;

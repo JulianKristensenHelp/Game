@@ -229,9 +229,14 @@ for alle. Skytsengelen har et fast tak på antall mini-printere samtidig (maks 1
 
 ### Trådløse mus (endringsprompt 12)
 
-Musene går i en **fast bane 30 piksler fra spilleren** (`track`). Ingen oppgradering og ingen passiv flytter den,
-heller ikke Ekstra RAM. Før kunne banen bli større, og da ble hullet mellom spilleren og banen så stort at advokatene
-gikk rett gjennom. Kortene for Trådløse mus kan nå bare være:
+Musene går i en **fast bane 30 piksler fra spilleren** (`track`). Ingen kort flytter den. Før kunne banen bli større,
+og da ble hullet mellom spilleren og banen så stort at advokatene gikk rett gjennom.
+
+**Unntak (endringsprompt 13): Ekstra RAM** skalerer begge ringene (også den indre og Musematta) med samme faktor som
+den gir til rekkevidde, og gjør musene litt større (opp til `maxSize`). Det er +10 % per nivå: med RAM nivå 2 går den ytre
+ringen 36 piksler ut og den indre 20, så forholdet mellom ringene er det samme. Alle andre oppgraderinger holder banen fast.
+
+Kortene for Trådløse mus kan nå bare være:
 - **antall mus** (maks 12 per ring);
 - **rotasjonsfart**;
 - **hjelp**;
@@ -246,7 +251,7 @@ lenger trekkes.
 «På kjøpet: …») og er lik uansett sjeldenhet. Antall, fart, hjelp og størrelse gjelder for begge ringene. En advokat
 kan få hjelp av musene høyst hvert 0,4. sekund (`hitPause`), uansett hvilken ring som treffer.
 
-**Musematta** (nivå 9 + Nye batterier) har alltid begge ringene i fast avstand, 8 mus i hver, større mus og høy fart,
+**Musematta** (nivå 9 + Nye batterier) har alltid begge ringene (i fast avstand, bortsett fra Ekstra RAM), 8 mus i hver, større mus og høy fart,
 så musene danner nesten en sammenhengende vegg. Tallene står i `CONFIG.weapons.mouse`.
 
 ### Skytsengelens mini-printere (endringsprompt 4)
@@ -409,6 +414,57 @@ Maks 5 % av advokatene og maks 8 samtidig (endringsprompt 7, var 15 % og 30), og
 kartet (e-poster og alle bossangrep til sammen).
 Tallene står i CONFIG.sender og CONFIG.enemyShots.
 
+## Elite-advokater: kollegene (endringsprompt 13)
+
+Fra 2:30 dukker det opp **elite-advokater** laget etter ekte kolleger: en egen pikselfigur (32 × 40, like stor som
+seniorpartneren) med gangsyklus i fire bilder, et glad bilde med smil og tommel opp, en tynn gullkant og en liten
+navnelapp med fornavnet over frustrasjonsbaren. Figurene er tegnet i kode (`COLLEAGUE_LOOKS` i `js/figures.js`).
+**Bildene av kollegene brukes bare som forelegg og ligger ikke i prosjektet eller den publiserte versjonen.**
+
+- **Styrke:** 4 × frustrasjon og 4 × poeng av grunntypen (fart og skade som grunntypen). Når en elite er hjulpet,
+  slipper den en **gull-lapp** med 4 × erfaring.
+- **Når:** fra 2:30, omtrent én hvert 40.–60. sekund, maks 3 samtidig (en Martin-trio teller som én), aldri mens en
+  boss er ute. Hvem som kommer, trekkes fra rundens seed (strømmen `kolleger`), så samme seed gir samme kolleger.
+- **Snakkebobler:** maks én elite-boble på skjermen om gangen, med gruppens egne replikker.
+
+| Gruppe | Hvem | Bygger på | Særpreg |
+| --- | --- | --- | --- |
+| QA | Torill, Stian, Katja, Ond Johannes | «Haster!»-avsender | Skyter **bugs** i stedet for e-poster. «Fant en bug!», «Kan ikke reprodusere» |
+| The Martins | tre Martiner | juniorfullmektig | Kommer alltid tre på rad. 2 × frustrasjon hver. Hjelper du alle tre innen 10 sekunder fra den første: **«MARTIN-KOMBO!»** og 1 500 ekstra poeng. «Har du snakket med Martin?» |
+| Infrastruktur | Daniel, Tom Stian | seniorpartner | Litt større figur, 5 × frustrasjon, 20 % tregere. «Har du prøvd å restarte serveren?», «Det er planlagt nedetid» |
+| Front enders | Nils | juniorfullmektig | 25 % raskere. «Det ser riktig ut på min skjerm» |
+| Ingen gruppe | Anders, Bjørn Olof, Nathalie, Mona | junior, senior eller printer (tilfeldig fra seed) | Grunntypens replikker |
+
+- **Ond Johannes** er laget av Johannes sin spillfigur: mørkere klær, røde øyne, lurt glis, mørk aura i stedet for
+  gullkanten og røde ugleøyne. Han kommer halvparten så ofte som de andre. Navnelapp «Ond Johannes».
+- **Martin Kvam** har lys hud, blå øyne og brunt hår (bildet er i gråtoner).
+- **Balanse:** bot-testen (120 runder per gruppe) gir median varighet 14,1 min for god spiller og 14,4 for eksperten
+  med eliter, mot 14,2 og 14,3 uten. Det er innenfor støyen, så spillet ble ikke merkbart vanskeligere. Sammenlign
+  selv med `node tools/bot-test.js 120` og `node tools/bot-test.js 120 --utenelite`.
+- **Se dem:** `?debug=karakterer` viser alle 14 (stående, gående og glad). I `?debug` setter knappene «Elite: …» ut
+  en bestemt kollega (én knapp for hele Martin-trioen).
+
+Alle tall, grupper, navn og replikker står i `CONFIG.colleagues`. Logikken står i `js/colleagues.js`.
+
+## Statistikk (endringsprompt 13)
+
+Knappen **«Statistikk»** på startskjermen åpner en enkel side med to faner, **«I dag»** og **«Totalt»**:
+
+- en overskrift med antall runder og antall advokater hjulpet;
+- mest spilte karakterer (antall, andel og snittid, med en liten figur);
+- topp 10 hjelpemidler og topp 10 passive, etter andel av rundene der de var i bygget ved slutt;
+- topp 5 kombinasjoner;
+- mest populære skin per karakter.
+
+Hver ferdige runde sendes **anonymt** til serveren når slutt-skjermen vises, også uten navn: karakter og skin,
+hjelpemidler og passive med nivå ved slutt, kombinasjoner, tid, poeng og antall hjulpne. Ikke navn, ikke seed, ikke
+IP-adresse. Siden viser aldri hvem som spilte hva. **Runder i debug-modus (også stresstesten, bot-testen og
+avspilling av en seed) sendes aldri.** Runder under 20 sekunder telles ikke.
+
+Alt telles på serveren (samme server og database som topplisten, tabellen `runs`) og mellomlagres i 20 sekunder.
+Svarer ikke serveren, viser siden en vennlig melding, og spillet virker som før. Tallene og tekstene står i
+`CONFIG.statistics`.
+
 ## Småting som gjør vakta bedre (versjon 6.1)
 
 - **Nivåkø:** når flere nivåer kommer på én gang (pakke, gratis lunsj), står det «(2 nivåer til etter dette)» i
@@ -515,6 +571,8 @@ Tre hendelser der spilleren må gå til et fast sted og holde et punkt:
   kort lyd når lyden er på. Stedet får et symbol på minikartet (en liten butikk for Jacobs, et sikte for de andre),
   og en gul pil med hendelsens ikon viser veien.
 - **Frist:** 45 sekunder. En liten boks under poengsummen viser «Ta punktet 0:32» og fremdriften.
+  **Fristen står stille mens du er i sirkelen (endringsprompt 13):** boksen blir grønn med et pauseikon (to streker)
+  ved siden av tiden, og teller videre så snart du går ut. Fargene står i `CONFIG.capture.pausedColors`.
 - **Ta punktet (endringsprompt 7):** stå i sirkelen på gulvet i 15 sekunder. Bare du teller: advokater i sirkelen
   påvirker ikke punktet.
   - **Sirkelen krymper** jevnt fra 55 til 30 piksler radius etter hvert som fremdriften går mot full. Startstørrelsen
@@ -875,6 +933,8 @@ energidrikk, en partner, en pakke fra leverandøren, en helsekjeks, en Sky-synk 
 gir The Matrix med en gang (med animasjonen), og «Ping-pong + Livvakt» gir begge med 10 oppgraderinger og Joggesko.
 «Snacks på Jacobs», «Spille pingpong» og «Møterommet» starter den hendelsen med en gang (den teller med i maks 2 per
 vakt).
+«Elite: …» setter ut en bestemt elite-advokat ved siden av deg (endringsprompt 13). «Elite: The Martins» setter ut
+hele trioen. Knappene virker også mens en boss er ute, så de kan brukes under stresstesten.
 
 Overlegget viser også **rundeseeden** (spill av på nytt med `?debug&seed=<seed>`) og **nivåtak-sjekken** («nivåtak ok»,
 eller en rød advarsel om noe våpen går over nivå 9 eller noen passiv over nivå 5). «Bot-test» kjører den automatiske
@@ -893,7 +953,7 @@ minnebruk hvert 30. sekund i konsollen (F12) og viser resultatet i overlegget ti
 Legg til `&utenGPU` (`?debug&utenGPU`) for å tvinge all tegning over på prosessoren – slik en kontor-PC
 uten grafikkortstøtte tegner. Det er verste fall for ytelsen.
 
-Runder der debug-knappene er brukt, kan ikke sendes inn til topplisten.
+Runder der debug-knappene er brukt, kan ikke sendes inn til topplisten. Ingen runder i debug-modus telles i statistikken.
 
 ## Filene
 
@@ -906,6 +966,7 @@ Runder der debug-knappene er brukt, kan ikke sendes inn til topplisten.
 | `js/upgrades.js`, `js/tickets.js`, `js/score.js` | Nivåopp-kort, lapper/energidrikk/Ny PC, poeng og multiplikator |
 | `js/map.js` | Kartets soner, pynt, dører, vegger og stedene for punkt-hendelsene (`HOTSPOTS`) |
 | `js/capture.js` | Hendelsene med punkt på kartet (Snacks på Jacobs, Spille pingpong, Møterommet) |
+| `js/colleagues.js` | Elite-advokatene (kollegene): når de kommer, gruppene, Martin-trioen og MARTIN-KOMBO |
 | `js/renderer.js` | Spillverdenen i pixel art (640 × 360) |
 | `js/hud.js` | HUD og minikart |
 | `js/figures.js`, `js/sprites.js`, `js/icons.js`, `js/pixel.js`, `js/pixelfont.js` | Grafikken |
@@ -914,7 +975,7 @@ Runder der debug-knappene er brukt, kan ikke sendes inn til topplisten.
 | `assets/skins/` | Oppdragsgivers pikselbilder av de fire karakterene, fire skins hver (figur og portrett, 32 filer) |
 | `js/settings.js`, `js/sound.js`, `js/input.js` | Innstillinger, lyd (Web Audio) og tastatur/touch |
 | `js/ui.js`, `js/main.js` | Menyer, hovedløkka, automatisk kvalitet, debug og stresstest |
-| `js/leaderboard.js`, `server/server.js` | Toppliste-klient og Node-server med SQLite |
+| `js/leaderboard.js`, `server/server.js` | Toppliste- og statistikk-klient, og Node-server med SQLite (`/api/leaderboard`, `/api/score`, `/api/run`, `/api/stats`) |
 | `js/bot.js`, `tools/bot-test.js` | Den automatiske testspilleren og balansetesten med mange runder (endringsprompt 6) |
 | `tools/simulate.js`, `tools/measure-weapons.js`, `tools/build-font.js`, `tools/node.ps1` | Balansetest, våpenmåling, font-generator og hjelpeskript |
 

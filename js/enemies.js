@@ -8,6 +8,7 @@ import { damagePlayer } from './player.js';
 import { dropTicket, dropPickup } from './tickets.js';
 import { INSIDE, DOORS } from './map.js';
 import { updateBoss, updateBossSchedule, bossContactDamage, bossHelpFactor, checkBossPhase, bossHelped, shoot, updateFriend } from './bosses.js';
+import { groupOf, followLeader, colleagueHappy } from './colleagues.js';
 
 const F = CONFIG.enemies;
 const SP = CONFIG.spawn;
@@ -25,12 +26,15 @@ export const MAX_HITS = 120;
 const HIT_MERGE = 0.25;
 
 /** Type codes used by the happy animation (effects store numbers, not text). */
-export const TYPE_CODE = { junior: 0, printer: 1, senior: 2, urgent: 3, boss: 4, sender: 5, nordic: 6, printerBoss: 7, johan: 8, frida: 9, friend: 10 };
-export const TYPE_NAMES = ['junior', 'printer', 'senior', 'urgent', 'boss', 'sender', 'nordic', 'printerBoss', 'johan', 'frida', 'friend'];
+export const TYPE_CODE = { junior: 0, printer: 1, senior: 2, urgent: 3, boss: 4, sender: 5, nordic: 6, printerBoss: 7, johan: 8, frida: 9, friend: 10, colleague: 11 };
+export const TYPE_NAMES = ['junior', 'printer', 'senior', 'urgent', 'boss', 'sender', 'nordic', 'printerBoss', 'johan', 'frida', 'friend', 'colleague'];
 
-/** The figure type used to draw an enemy (the bosses have their own figures). */
+/**
+ * The figure type used to draw an enemy (the bosses have their own figures, and the elite lawyers of Endringsprompt
+ * 13 theirs: type 'colleague', variant = the person).
+ */
 export function figureType(e) {
-  return e.type === 'boss' ? e.bossType : e.type;
+  return e.colleague ? 'colleague' : e.type === 'boss' ? e.bossType : e.type;
 }
 
 /** Empty enemy object for the pool. */
@@ -64,6 +68,11 @@ export function makeEnemy() {
     markT: 0, markBy: 0,
     /** Fiske-Frida's friends: the uid of the boss they follow, and which side they walk on (0 or 1). */
     bossUid: 0, slot: 0,
+    /**
+     * Elite lawyer (Endringsprompt 13, js/colleagues.js): 0 = none, otherwise 1 + the person's index in
+     * CONFIG.colleagues.people. group = the Martin group id; leader = the Martin walked behind (checked by uid). @type {any}
+     */
+    colleague: 0, group: 0, leader: null, leaderUid: 0,
   };
 }
 
@@ -165,6 +174,10 @@ export function spawnEnemy(s, type, x, y, elite = 0) {
   e.markBy = 0;
   e.bossUid = 0;
   e.slot = 0;
+  e.colleague = 0;
+  e.group = 0;
+  e.leader = null;
+  e.leaderUid = 0;
   if (type === 'boss') {
     // The real values are set by spawnBoss() in bosses.js
     e.hp = k.frustration;
@@ -197,12 +210,14 @@ export function spawnEnemy(s, type, x, y, elite = 0) {
 }
 
 const spot = { x: 0, y: 0 };
+/** Reused direction for a Martin following the one in front (avoids a new object per update). */
+const follow = { x: 0, y: 0 };
 
 /**
  * Finds a place to let a lawyer in: inside the map, outside the field of view and a good distance away.
  * If space is tight (the player is standing in a corner), the elevators and doors along the walls are used.
  */
-function findSpawnSpot(s, minDist = SP.minDistance, maxDist = SP.maxDistance) {
+export function findSpawnSpot(s, minDist = SP.minDistance, maxDist = SP.maxDistance) {
   const p = s.player, rng = s.rng.spot;
   for (let i = 0; i < SP.attempt; i++) {
     const a = rng.next() * TAU, d = minDist + rng.next() * (maxDist - minDist);
@@ -447,10 +462,13 @@ function dropPaper(s, x, y) {
   h.life = k.paperLifetime;
 }
 
-/** Sends an email in a straight line toward where the player is standing now (not homing). */
-function sendEmail(s, x, y, angle, damage) {
+/**
+ * Sends an email in a straight line toward where the player is standing now (not homing). The QA group's elite
+ * lawyers (Endringsprompt 13) send a bug instead: the same speed, damage, warning and cap – only the look differs.
+ */
+function sendEmail(s, x, y, angle, damage, kind = 'email') {
   const FS = CONFIG.enemyShots;
-  shoot(s, 'email', x, y, angle, FS.speed, damage, FS.lifetime);
+  shoot(s, kind, x, y, angle, FS.speed, damage, FS.lifetime);
 }
 
 /** Moves all lawyers, keeps them slightly apart and checks contact with the player. */
@@ -525,7 +543,7 @@ export function updateEnemies(s, dt) {
         e.alert = e.shots <= A.alert;
         if (e.shots <= 0) {
           if (s.enemyShots.n < CONFIG.enemyShots.max) {
-            sendEmail(s, e.x, e.y - 4, Math.atan2(p.y - e.y, p.x - e.x), e.damage);
+            sendEmail(s, e.x, e.y - 4, Math.atan2(p.y - e.y, p.x - e.x), e.damage, e.colleague ? groupOf(e).shot ?? 'email' : 'email');
             e.shots = Math.max(A.shotIntervalMin, A.shotInterval / (1 + A.shotFasterPerMin * (s.time / 60)));
             e.alert = false;
           } else e.shots = 0; // waits until there is room
@@ -596,6 +614,10 @@ export function updateEnemies(s, dt) {
           e.x += dx * speed * dt;
           e.y += dy * speed * dt;
         }
+      } else if (e.leader && followLeader(s, e, follow)) {
+        // The Martins (Endringsprompt 13): the second and third walk just behind the one in front
+        e.x += follow.x * speed * dt;
+        e.y += follow.y * speed * dt;
       } else {
         e.x += dx * speed * dt;
         e.y += dy * speed * dt;
@@ -799,6 +821,9 @@ export function becomesHappy(s, e) {
       effect(s, 'text', e.x, e.y - 26, 1.2, 0, 0, 0, false, '+' + points);
     }
     s.events.push('friendHappy');
+  } else if (e.colleague) {
+    // An elite lawyer (Endringsprompt 13): a gold ticket with 4 × points and experience, and the Martin combo
+    colleagueHappy(s, e);
   } else if (e.elite) {
     // A partner drops 1–5 tickets (drops stream) and now and then a supplier package
     const D = CONFIG.eliteDrops;

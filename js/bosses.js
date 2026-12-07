@@ -518,7 +518,7 @@ export function makeShot() {
   return { kind: 'email', x: 0, y: 0, vx: 0, vy: 0, life: 0, t: 0, damage: 0, angle: 0, r: 4, color: 0, flight: 0, speed: 0 };
 }
 
-const RADIUS = { email: 4, note: 4, ticket: 6, ticketSmall: 4, cartridge: 4, paper: 4, calendar: 5, hook: 6, herring: 11, fishMail: 5 };
+const RADIUS = { email: 4, bug: 4, note: 4, ticket: 6, ticketSmall: 4, cartridge: 4, paper: 4, calendar: 5, hook: 6, herring: 11, fishMail: 5 };
 
 /**
  * Sends a projectile in a straight line (not homing). Returns it, or null if the cap is reached.
@@ -540,7 +540,8 @@ export function shoot(s, kind, x, y, angle, speed, damage, life) {
   q.r = RADIUS[kind] ?? 4;
   q.color = 0;
   q.speed = speed;
-  if (kind === 'email') s.events.push('email');
+  // (the QA group's bugs, Endringsprompt 13, are emails in all but looks: same sound and statistics)
+  if (kind === 'email' || kind === 'bug') s.events.push('email');
   return q;
 }
 

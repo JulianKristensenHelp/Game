@@ -339,6 +339,25 @@ canvas.portrait { image-rendering: pixelated; image-rendering: crisp-edges; back
 .bossList .boss.fired small { color: var(--danger); }
 .leaderboard canvas.firedIcon { width: 1.1em; height: 1.1em; vertical-align: middle; margin-left: 0.3em; }
 
+/* ---------- Statistics (Endringsprompt 13) ---------- */
+.periodToggle { display: flex; justify-content: center; gap: 0.5em; margin: 0.25em 0 0.75em; }
+.periodToggle button { min-width: 7em; }
+.periodToggle button.on { background: var(--primary); color: #fff; }
+.statsBody { text-align: left; min-height: 6em; }
+.statHeadline { text-align: center; font-size: 1.2em; color: var(--primary-dark); margin: 0 0 0.75em; }
+.statGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 1.5em; }
+.statSection h3 { margin: 0.4em 0 0.35em; font-size: 1em; }
+.statRow { display: grid; grid-template-columns: 2.25em minmax(6em, 1.1fr) 1fr 4.2em; align-items: center; gap: 0.5em; padding: 0.15em 0; }
+.statRow > canvas { width: 2.25em; height: 2.25em; image-rendering: pixelated; }
+.statLabel { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.statName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statSub { font-size: 0.75em; color: var(--muted); }
+/* a flat pixel bar: dark frame, teal fill, no rounding or gradients */
+.statBar { height: 0.75em; background: #e3ddd0; box-shadow: 0 0 0 0.125em var(--border); }
+.statFill { height: 100%; background: var(--primary); box-shadow: inset 0 -0.25em 0 0 var(--primary-dark); }
+.statValue { text-align: right; font-size: 0.9em; white-space: nowrap; }
+@media (max-width: 760px) { .statGrid { grid-template-columns: 1fr; } }
+
 /* ---------- Settings ---------- */
 .settingsSection .row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.45em 0; border: none; margin: 0; flex-wrap: wrap; }
 .settingsSection fieldset.row { display: block; }

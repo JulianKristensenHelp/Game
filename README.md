@@ -201,6 +201,8 @@ storage, replace `fetchLeaderboard(date)` and `submitScore(entry)` in `js/leader
 | --- | --- | --- | --- |
 | `GET` | `/api/leaderboard` | `?date=YYYY-MM-DD&name=<name>` | `{ date, top: [...], own, count }` (top 20, plus your own rank; each entry has `fired`) |
 | `POST` | `/api/score` | `{ name, date, character, score, time, helped, maxMult, fired }` | `{ ok, improved, spot }` |
+| `POST` | `/api/run` | `{ date, character, skin, time, score, helped, weapons: [{id, level, evo}], passives: [{id, level}], combos: [id] }` | `{ ok }` (anonymous run for the statistics page; no name or seed is stored) |
+| `GET` | `/api/stats` | `?period=today\|all` | `{ period, date, runs, helped, characters, weapons, passives, combinations }` (counted on the server) |
 
 ## Project structure
 

@@ -20,6 +20,8 @@ if (process.argv.includes('--utennye')) for (const id of ['pingpong', 'bodyguard
 if (process.argv.includes('--utenkjeks')) CONFIG.cookie.chance = 0;
 // --utenpartnere: no elites (to see how much of the difficulty comes from them)
 if (process.argv.includes('--utenpartnere')) CONFIG.elites.from = 1e9;
+// --utenelite: no elite lawyers (Endringsprompt 13), to compare the round length with and without them
+if (process.argv.includes('--utenelite')) CONFIG.colleagues.from = 1e9;
 // --utenhendelser: no events (lunch rush, partner meeting, coffee break …)
 if (process.argv.includes('--utenhendelser')) {
   for (const e of CONFIG.events.scheduled) e.at = 1e9;
@@ -232,7 +234,7 @@ function playRound(name, skill, smart, seed, log = false, plan = undefined, othe
   const bossesHelped = s.stat.bossLog.filter((b) => b.helped).map((b) => `${CONFIG.bosses[b.type].short} ${Math.round(b.helpedAt - b.time)}s`).join(' ');
   console.log(
     `${name.padEnd(24)} tid ${mmss(s.time)}${s.status === 'done' ? ' ' : '+'} | score ${String(s.score).padStart(8)} | nivå ${String(s.level).padStart(3)} | hjulpne ${String(s.helped).padStart(5)} | ` +
-    `maks x${(CONFIG.multiplier.start + s.stat.maxMultStep * CONFIG.multiplier.step).toFixed(1)} | treff ${s.stat.hits} | drikker ${s.stat.drinks} | bosser ${s.stat.bossesHelped}/${s.stat.bossesTotal} | partnere ${s.stat.elitesHelped} | pakker ${s.stat.packages} | hendelser ${s.stat.events} | første komb. ${firstEvo ? mmss(firstEvo) : '-'} | maks fiender ${maxEnemies} | ${Date.now() - start} ms`
+    `maks x${(CONFIG.multiplier.start + s.stat.maxMultStep * CONFIG.multiplier.step).toFixed(1)} | treff ${s.stat.hits} | drikker ${s.stat.drinks} | bosser ${s.stat.bossesHelped}/${s.stat.bossesTotal} | partnere ${s.stat.elitesHelped} | elite ${s.stat.colleaguesHelped} | pakker ${s.stat.packages} | hendelser ${s.stat.events} | første komb. ${firstEvo ? mmss(firstEvo) : '-'} | maks fiender ${maxEnemies} | ${Date.now() - start} ms`
   );
   console.log(`   slutt: ${end} | bosser hjulpet: ${bossesHelped || '-'} | punkt tatt: ${s.stat.captures}/${s.stat.captureEvents} | sky-synk: ${s.stat.cloudSyncs} | lapper igjen: ${s.tickets.n} | bygg: ${build}`);
   if (process.argv.includes('--skade')) console.log(`   energi tapt: under boss ${Math.round(lost.boss)} (herav ca. ${Math.round(lost.bossShots)} fra prosjektiler), ellers ${Math.round(lost.other)}`);

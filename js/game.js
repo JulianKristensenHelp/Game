@@ -14,6 +14,7 @@ import { makeEffect, updateEffects } from './effects.js';
 import { giveWeapon, givePassive, giveCombination, giveEvenUpgrades, makeCards, useCard, computeBonuses, openPackage, giveMatrix } from './upgrades.js';
 import { xpNeeded } from './score.js';
 import { makeCaptureState, updateCapture, startCapture } from './capture.js';
+import { makeColleagueState, updateColleagues, spawnColleague, PERSON_INDEX } from './colleagues.js';
 
 const VB = CONFIG.view.width, VH = CONFIG.view.height;
 const KB = CONFIG.map.width, KH = CONFIG.map.height;
@@ -79,6 +80,8 @@ export class Game {
       capture: day('punkt'),
       /** run: looks only – never affects anything else */
       looks: run('utseende'),
+      /** run: when the elite lawyers come and who (Endringsprompt 13), and the base type of the ones without a group */
+      colleagues: run('kolleger'),
     };
     /** 'running' | 'levelUp' | 'package' | 'done' */
     this.status = 'running';
@@ -142,6 +145,8 @@ export class Game {
     this.mergeT = CONFIG.tickets.mergeInterval;
     /** The capture-point events (js/capture.js). */
     this.capture = makeCaptureState(this.rng.capture);
+    /** The elite lawyers (Endringsprompt 13, js/colleagues.js): when the next is due, and the Martin combo. */
+    this.colleagues = makeColleagueState(this.rng.colleagues);
     /** Events (version 6): when each scheduled event fires next, the last event, and the mood they set. */
     this.eventTimes = CONFIG.events.scheduled.map((e) => e.at);
     this.lastEvent = -1e9;
@@ -171,7 +176,7 @@ export class Game {
      * «debug» = given by the debug tools. levelsBy = level-ups paid by experience, by capture-point events (free) and
      * by debug; upgradesBy = weapon/passive increments from level-up cards and from supplier packages.
      */
-    this.xpLog = { fresh: 0, stale: 0, pile: 0, cloud: 0, partner: 0, lunch: 0, bonus: 0, debug: 0 };
+    this.xpLog = { fresh: 0, stale: 0, pile: 0, cloud: 0, partner: 0, lunch: 0, colleague: 0, bonus: 0, debug: 0 };
     this.levelsBy = { xp: 0, capture: 0 };
     this.upgradesBy = { card: 0, package: 0 };
     /** The cards shown at level-up. @type {import('./upgrades.js').Card[] | null} */
@@ -198,12 +203,16 @@ export class Game {
       /** Endringsprompt 5: «Sky-synk» picked up, capture-point events taken and started, and taken per event id. */
       cloudSyncs: 0, captures: 0, captureEvents: 0, capturedBy: /** @type {Record<string, number>} */ ({}),
       combinations: /** @type {string[]} */ ([]),
+      /** Endringsprompt 13: elite lawyers helped, and «MARTIN-KOMBO!» achieved. */
+      colleaguesHelped: 0, martinCombos: 0,
       /** Every boss the player met, and whether it was helped. @type {{type: string, helped: boolean, time: number, helpedAt: number, returnNo: number}[]} */
       bossLog: [],
     };
     /** Events since last time – read by UI and sound, and cleared there. @type {string[]} */
     this.events = [];
     this.debug = { immortal: false, used: false };
+    /** Endringsprompt 13: the run has been sent to the anonymous statistics (sent once, from the end screen). */
+    this.statisticsSent = false;
 
     // The character's bonus and starting weapon
     const k = CONFIG.characters[this.character];
@@ -246,6 +255,7 @@ export class Game {
     updatePlayer(this, DT, ix, iy);
     this.updateCamera();
     updateDirector(this, DT);
+    updateColleagues(this);
     updateDrinks(this);
     this.grid.build(this.enemies.items, this.enemies.n);
     updateEnemies(this, DT);
@@ -445,6 +455,19 @@ export class Game {
     givePassive(this, 'certification');
     giveMatrix(this);
     for (const w of keep) if (this.player.weapons.length < CONFIG.limits.weapons && w.id !== 'angel' && w.id !== 'bodyguard' && w.id !== 'matrix') this.player.weapons.push(w);
+  }
+
+  /**
+   * Lets a given elite lawyer in right away, a short way from the player (?debug, Endringsprompt 13). A Martin brings
+   * all three. @param {string} id the person's id in CONFIG.colleagues.people
+   */
+  debugColleague(id) {
+    this.debug.used = true;
+    const i = PERSON_INDEX[id];
+    if (i === undefined) return;
+    const p = this.player;
+    spawnColleague(this, i, p.x + 150, p.y - 40);
+    this.events.push('colleague');
   }
 
   /** Puts out a given boss right away (stress test). @param {string} type */

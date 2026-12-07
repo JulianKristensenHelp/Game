@@ -33,6 +33,8 @@ const SYMBOL = {
 
 /** Half the side of the joystick's canvas in CSS pixels (the base circle is 52, and the knob of 24 can sit on its edge). */
 const STICK_HALF = 80;
+/** Endringsprompt 13: width of the pause icon after the capture countdown, in font pixels (gap + two bars). */
+const PAUSE_W = 7;
 
 /**
  * Sizes and places a canvas in device pixels (window coordinates). Resizing clears a canvas, so it only happens
@@ -611,7 +613,8 @@ export class Hud {
   captureClockSize(cap) {
     const s = this.s, fs = Math.max(1, s - 1), iconS = 10 * s;
     const text = `${CONFIG.capture.countdownText} ${mmss(Math.max(0, Math.ceil(cap.left)))}`;
-    return [textWidth(text) * fs + iconS + 8 * s, Math.max(iconS, FH * fs) + 7 * s];
+    // + room for the pause icon (always reserved, so the box does not jump when the player steps in)
+    return [textWidth(text) * fs + iconS + 8 * s + PAUSE_W * fs, Math.max(iconS, FH * fs) + 7 * s];
   }
 
   /** The size of the boss clock's box (the same numbers drawBossClock lays out with). */
@@ -655,14 +658,25 @@ export class Hud {
     const text = `${K.countdownText} ${mmss(Math.max(0, Math.ceil(cap.left)))}`;
     const tw = textWidth(text) * fs;
     const iconS = 10 * s;
-    const bw = tw + iconS + 8 * s, bh = Math.max(iconS, FH * fs) + 7 * s;
+    const bw = tw + iconS + 8 * s + PAUSE_W * fs, bh = Math.max(iconS, FH * fs) + 7 * s;
     const bx = Math.round(x - bw / 2);
+    // Endringsprompt 13: while the player is in the circle the deadline stands still – green box, green time and a
+    // pause icon («❚❚») after it. No blinking, so it is the same with reduced flashing.
+    const paused = cap.inside;
     ctx.fillStyle = '#1d1626';
     ctx.fillRect(bx, y, bw, bh);
-    ctx.fillStyle = cap.inside ? '#5a4a10' : '#2a3140';
+    ctx.fillStyle = paused ? K.pausedColors.box : '#2a3140';
     ctx.fillRect(bx + s, y + s, bw - 2 * s, bh - 2 * s);
     ctx.drawImage(icon('capture:' + cap.id), bx + 2 * s, y + 2 * s, iconS, iconS);
-    this.font.draw(ctx, text, bx + 4 * s + iconS, y + 2 * s + Math.round((iconS - FH * fs) / 2), '#ffffff', fs, '#1d1626');
+    const ty = y + 2 * s + Math.round((iconS - FH * fs) / 2);
+    this.font.draw(ctx, text, bx + 4 * s + iconS, ty, paused ? K.pausedColors.text : '#ffffff', fs, '#1d1626');
+    if (paused) {
+      // two small bars, as tall as the text
+      const px = bx + 4 * s + iconS + tw + 2 * fs, ph = (FH - 2) * fs;
+      ctx.fillStyle = K.pausedColors.text;
+      ctx.fillRect(px, ty + fs, 2 * fs, ph);
+      ctx.fillRect(px + 3 * fs, ty + fs, 2 * fs, ph);
+    }
     // the progress bar along the bottom
     const pw = bw - 4 * s, py = y + bh - 3 * s;
     ctx.fillStyle = '#16202b';

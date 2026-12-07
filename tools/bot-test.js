@@ -23,6 +23,8 @@ let groups = Object.keys(GROUPS).filter((k) => flag('--' + k)).map((k) => GROUPS
 if (flag('--alle')) groups = Object.values(GROUPS);
 if (!groups.length) groups = [GROUPS.god, GROUPS.ekspert];
 const json = process.argv.find((a) => a.startsWith('--json='))?.slice(7);
+// --utenelite: no elite lawyers (Endringsprompt 13), to compare the round length with and without them
+if (flag('--utenelite')) CONFIG.colleagues.from = 1e9;
 
 const all = {};
 const start = Date.now();

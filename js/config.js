@@ -141,6 +141,78 @@ export const CONFIG = {
   },
 
   /**
+   * ELITE LAWYERS («elite-advokater», Endringsprompt 13): rare, tougher lawyers with the look of a real colleague.
+   * Mostly for fun: each one behaves like an existing lawyer type («base») with at most a small addition, so the game
+   * plays the same. They are separate from the partners above (no crown, no trait, never counted as partners).
+   * Who comes and when is drawn from the run's own stream («kolleger»), so it is the same for the same choices.
+   * The figures are drawn in js/figures.js (COLLEAGUE_LOOKS); the photos used as reference are never in the project.
+   */
+  colleagues: {
+    /** The first one can come from this shift time (seconds), then one every intervalMin–intervalMax seconds. */
+    from: 150, intervalMin: 40, intervalMax: 60,
+    /** Max elite lawyers on the map at once. A Martin group (three Martins) counts as one. */
+    maxConcurrent: 3,
+    /** Seconds to wait before trying again when one is due but a boss is out or the cap is reached. */
+    retry: 5,
+    /**
+     * Strength, relative to the ordinary type it is based on (after the time scaling): frustration and points
+     * (points = the ticket's value, so also its experience). Speed and damage are the base type's unless the group
+     * says otherwise. A group can override «frustration».
+     */
+    frustration: 4, points: 4,
+    /** Extra pixels between the top of the figure and the name tag. */
+    tagLift: 2,
+    /** The thin glow around the figure: gold for everyone, dark purple for Ond Johannes (alpha 0–1). */
+    glow: { color: '#ffd84a', alpha: 0.75, evilColor: '#3a0a3f', evilAlpha: 0.7 },
+    /** Speech bubbles from elite lawyers: one at a time at most, every «min»–«max» seconds, shown «show» seconds. */
+    bubble: { min: 5, max: 9, show: 2.6 },
+    /**
+     * The groups. base = the lawyer type it is built on (an array = drawn at random from the stream), frustration
+     * overrides the shared factor, speed = factor on the base type's speed, radiusAdd = bigger hit circle (pixels),
+     * lines = the speech bubbles (null = the base type's own), shot = projectile kind for senders.
+     */
+    groups: {
+      /** QA: keeps its distance and shoots like the «Haster!» sender, but small bugs instead of emails. */
+      qa: { name: 'QA spesialangrep', base: 'sender', shot: 'bug', lines: ['Fant en bug!', 'Kan ikke reprodusere'] },
+      /**
+       * The Martins: always all three at once, walking close behind each other («spacing» pixels apart). Help all three
+       * within «comboWindow» seconds of the first one becoming happy for «MARTIN-KOMBO!» and «comboBonus» points
+       * (before the multiplier). Each Martin has only 2 × frustration, since there are three.
+       */
+      martins: {
+        name: 'The Martins', base: 'junior', frustration: 2, trio: true, spacing: 13,
+        comboWindow: 10, comboBonus: 1500, comboText: 'MARTIN-KOMBO!', lines: ['Har du snakket med Martin?'],
+      },
+      /** Infrastruktur: the senior partner, but heavier (5 ×) and 20 % slower, with a slightly bigger figure. */
+      infra: { name: 'Infrastruktur', base: 'senior', frustration: 5, speed: 0.8, radiusAdd: 2, lines: ['Har du prøvd å restarte serveren?', 'Det er planlagt nedetid'] },
+      /** Front enders: a junior associate, 25 % faster. */
+      frontend: { name: 'Front enders', base: 'junior', speed: 1.25, lines: ['Det ser riktig ut på min skjerm'] },
+      /** No group: a random ordinary type, no additions, the base type's own lines. */
+      none: { name: 'Uten gruppe', base: ['junior', 'senior', 'printer'], lines: null },
+    },
+    /**
+     * The people, in a fixed order (the order is the figure variant). weight = how often they are drawn (Ond Johannes
+     * half as often as the rest of QA; each Martin 1/3, since drawing one brings all three). tag = the name tag.
+     */
+    people: [
+      { id: 'torill', tag: 'Torill', group: 'qa', weight: 1 },
+      { id: 'stian', tag: 'Stian', group: 'qa', weight: 1 },
+      { id: 'katja', tag: 'Katja', group: 'qa', weight: 1 },
+      { id: 'ondJohannes', tag: 'Ond Johannes', group: 'qa', weight: 0.5, evil: true },
+      { id: 'martinSL', tag: 'Martin', group: 'martins', weight: 1 / 3 },
+      { id: 'martinMJ', tag: 'Martin', group: 'martins', weight: 1 / 3 },
+      { id: 'martinK', tag: 'Martin', group: 'martins', weight: 1 / 3 },
+      { id: 'daniel', tag: 'Daniel', group: 'infra', weight: 1 },
+      { id: 'tomStian', tag: 'Tom Stian', group: 'infra', weight: 1 },
+      { id: 'nils', tag: 'Nils', group: 'frontend', weight: 1 },
+      { id: 'anders', tag: 'Anders', group: 'none', weight: 1 },
+      { id: 'bjornOlof', tag: 'Bjørn Olof', group: 'none', weight: 1 },
+      { id: 'nathalie', tag: 'Nathalie', group: 'none', weight: 1 },
+      { id: 'mona', tag: 'Mona', group: 'none', weight: 1 },
+    ],
+  },
+
+  /**
    * BOSSES (version 4). They come in a fixed order, and they are mandatory: if the countdown runs out,
    * the player is fired («Du har fått sparken!») and the round ends. The score can still be submitted.
    * Every attack is warned (pose, light or «!») for «tell» seconds before it comes.
@@ -538,8 +610,13 @@ export const CONFIG = {
     first: 90, interval: 120, jitter: 15,
     /** Never while a boss is out, and never with less than this many seconds to the next boss (it waits instead). */
     bossMargin: 60,
-    /** Seconds the player has to take the point after the banner. */
+    /**
+     * Seconds the player has to take the point after the banner. Endringsprompt 13: the deadline only counts down while
+     * the player is outside the circle; inside it stands still (the HUD box turns green with a pause icon).
+     */
     deadline: 45,
+    /** Endringsprompt 13: colours of the countdown box while the deadline is paused (player in the circle). */
+    pausedColors: { box: '#1f5a2c', text: '#8dff9a' },
     /**
      * Radius of the circle on the floor (logical pixels). Endringsprompt 7: it starts at «radius» and shrinks evenly to
      * «radiusEnd» as the progress nears full, so the last seconds are the hardest (was a fixed 70 in Endringsprompt 6).
@@ -880,8 +957,10 @@ export const CONFIG = {
       countName: 'mus',
       /**
        * Endringsprompt 12: a FIXED track. track = distance from the player in logical pixels; it is not a growth rule
-       * and no passive changes it (not even «Ekstra RAM»), so a bigger track can never open a gap the lawyers walk
-       * through. size = hit radius of each mouse (pixels; «Ekstra RAM» scales it), rotation = radians per second,
+       * and no card or rarity changes it, so a bigger track can never open a gap the lawyers walk through.
+       * Endringsprompt 13: the one exception is «Ekstra RAM» (the area passive), which scales BOTH rings (track and
+       * innerTrack) by the same factor it gives every other weapon, so the rings keep their proportions.
+       * size = hit radius of each mouse (pixels; «Ekstra RAM» scales it), rotation = radians per second,
        * hitPause = seconds before the same lawyer can be hit again (fixed, shared by both rings).
        * The cards can only be: count (mice per ring), rotation, help and size. Their size per card still comes from
        * the rarity tier, like every other weapon.
@@ -1226,6 +1305,42 @@ export const CONFIG = {
     /** Endringsprompt 7: the bot uses a reroll when no card on the table scores at least this (nothing for its build). */
     rerollBelow: 35,
     usefulPassives: ['overtime', 'admin', 'paperTray', 'coffeeMachine', 'backup', 'ergonomicChair', 'standingDesk', 'biggerCan', 'grateful', 'sneakers', 'firewall', 'mechKeyboard'],
+  },
+
+  /**
+   * Endringsprompt 13: the anonymous statistics page («Statistikk» on the start screen). Every finished run (with or
+   * without a name, never from debug, the stress test or the bot) is sent to the server, which counts characters,
+   * weapons, passives, combinations and skins. Nothing that identifies the player is stored.
+   */
+  statistics: {
+    /** Max anonymous runs per minute from the same address (generous: a whole office may share one address). */
+    maxRunsPerMinute: 30,
+    /** Seconds the server keeps a computed statistics answer before counting again (cheap even with many runs). */
+    cacheSeconds: 20,
+    /** Rows shown in each list on the page. */
+    topWeapons: 10,
+    topPassives: 10,
+    topCombinations: 5,
+    /** Most weapons and passives one submitted run may list (more than any build can hold; anything above is refused). */
+    maxItems: 12,
+    /** Runs shorter than this (seconds) are not counted (a run quit right away says nothing about what is played). */
+    minTime: 20,
+    /** Texts on the statistics page ({n}, {h}, {s}, {c} are filled in). */
+    text: {
+      loading: 'Teller opp …',
+      unavailable: 'Statistikken er utilgjengelig akkurat nå. Spillet virker som før – prøv igjen litt senere.',
+      empty: 'Ingen runder er telt ennå i denne perioden. Spill en vakt, så dukker den opp her!',
+      headline: '{n} runder spilt · {h} advokater hjulpet',
+      characters: 'Mest spilte karakterer',
+      characterLine: '{n} runder · snitt {t}',
+      weapons: 'Mest brukte hjelpemidler',
+      passives: 'Mest brukte passive',
+      combinations: 'Mest låste kombinasjoner',
+      skins: 'Mest populære skin',
+      skinLine: '{s} · {c} runder',
+      none: 'Ingen ennå.',
+      runs: '{n} runder',
+    },
   },
 
   /** Limits the leaderboard server uses to reject unrealistic submissions. */

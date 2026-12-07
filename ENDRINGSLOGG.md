@@ -1,5 +1,90 @@
 # Endringslogg
 
+## Versjon 8.0 – 7. desember 2026 (endringsprompt 13)
+
+Bygget på versjon 7.9. Elite-advokater laget etter ekte kolleger, en anonym statistikkside og to balanseendringer.
+Ingenting av det den andre utvikleren har laget, er endret utover det prompten ber om (Ekstra RAM på musene og fristen
+for punkt-hendelsene). Alle nye tall står i `js/config.js` (`CONFIG.colleagues`, `CONFIG.statistics`,
+`CONFIG.capture.pausedColors`).
+
+### 1. Elite-advokater
+- 14 kolleger med egen pikselfigur, 32 × 40 som seniorpartneren: gangsyklus i fire bilder, glad bilde med smil og
+  tommel opp, tynn gullkant og navnelapp med fornavnet. Ingen portretter. Figurene er tegnet i kode
+  (`COLLEAGUE_LOOKS` i `js/figures.js`, nye frisyrer, overdeler, mønstre, skjegg og øyefarger). **Bildene av kollegene
+  er bare brukt som forelegg og er ikke lagt i prosjektet.**
+- 4 × frustrasjon og 4 × poeng av grunntypen, med grunntypens fart og skade. Hjulpet elite slipper en **gull-lapp**
+  med 4 × erfaring.
+- Fra 2:30, én omtrent hvert 40.–60. sekund, maks 3 samtidig (Martin-trioen teller som én), aldri mens en boss er ute.
+  Hvem som kommer, trekkes fra rundens seed i en egen strøm (`kolleger`), så samme seed gir samme kolleger.
+- Maks én elite-snakkeboble på skjermen om gangen, med gruppens replikker.
+- **QA** (Torill, Stian, Katja, Ond Johannes) bygger på «Haster!»-avsenderen og skyter grønne **bugs** i stedet for
+  e-poster. Bugs deler taket på fiendeprosjektiler med e-postene og bossangrepene.
+- **The Martins** kommer alltid tre på rad, med 2 × frustrasjon hver. Alle tre hjulpet innen 10 sekunder fra den første
+  gir **«MARTIN-KOMBO!»** (banner) og 1 500 poeng. Martin Kvam har lys hud, blå øyne og brunt hår.
+- **Infrastruktur** (Daniel, Tom Stian): litt større figur, 5 × frustrasjon, 20 % tregere enn en senior.
+- **Front enders** (Nils): 25 % raskere enn en junior.
+- **Ingen gruppe** (Anders, Bjørn Olof, Nathalie, Mona): tilfeldig junior, senior eller printer (fra seed), med
+  grunntypens replikker.
+- **Ond Johannes** er laget av Johannes sin spillfigur: mørkere klær, røde øyne, lurt glis, mørk aura i stedet for
+  gullkant og røde ugleøyne. Han kommer halvparten så ofte. Navnelapp «Ond Johannes».
+- `?debug=karakterer` viser alle 14 stående, gående og glade. I `?debug` setter «Elite: …»-knappene ut en bestemt
+  kollega (én knapp for Martin-trioen).
+- Ny fil `js/colleagues.js`. Bot-rapporten viser elite-advokater hjulpet og MARTIN-KOMBO per runde, og
+  `tools/bot-test.js` og `tools/simulate.js` har fått valget `--utenelite`.
+
+### 2. Statistikk
+- Knappen **«Statistikk»** på startskjermen åpner en side med fanene «I dag» og «Totalt»: antall runder og advokater
+  hjulpet, mest spilte karakterer (antall, andel, snittid og figur), topp 10 hjelpemidler, topp 10 passive, topp 5
+  kombinasjoner og mest populære skin per karakter, med enkle vannrette pikselbarer og spillets ikoner.
+- Hver ferdige runde sendes anonymt når slutt-skjermen vises, også uten navn: karakter og skin, hjelpemidler og passive
+  med nivå, kombinasjoner, tid, poeng og antall hjulpne. Ikke navn, seed eller IP-adresse.
+- Runder i debug-modus (debug-knapper, stresstesten, bot-testen, avspilling av en seed) sendes aldri. Bot-testen i
+  Node går aldri via nettleseren. Runder under 20 sekunder telles ikke.
+- Serveren har fått `POST /api/run` (sjekker kjente id-er, nivåer, tid og poeng, og har eget tak per minutt) og
+  `GET /api/stats?period=today|all`. Alt telles på serveren, i samme database som topplisten (tabellen `runs`, eller
+  `runs.json` når SQLite mangler), og svaret mellomlagres i 20 sekunder.
+- Svarer ikke serveren, viser siden en vennlig melding. Spillet virker som før.
+
+### 3. Balanse
+- **Ekstra RAM** skalerer nå begge ringene til Trådløse mus og Musematta med områdebonusen (+10 % per nivå), og gjør
+  musene litt større som før. Alle andre oppgraderinger holder banen fast.
+- **Fristen på 45 sekunder for punkt-hendelsene står stille mens du er i sirkelen.** Boksen blir grønn med et
+  pauseikon ved siden av tiden.
+
+### Testrapport
+
+**Bot-testen** (120 runder per gruppe, dagens vakt 2026-11-27), med og uten elite-advokater (`--utenelite`):
+
+| | Median varighet | Første kombinasjon (median) | Sparket av boss |
+| --- | --- | --- | --- |
+| God spiller, med eliter | 14,1 min | 9,9 min | 1 av 456 bossmøter |
+| God spiller, uten | 14,2 min | 10,1 min | 0 av 461 |
+| Ekspert, med eliter | 14,4 min | 9,9 min | 2 av 470 |
+| Ekspert, uten | 14,3 min | 10,2 min | 2 av 477 |
+
+Forskjellene er innenfor støyen, så spillet ble ikke merkbart vanskeligere. Boten hjelper omtrent 15 eliter og får
+1,1 MARTIN-KOMBO per runde. Gull-lappene står for 2 % av erfaringen.
+
+**Simulatoren:** deterministisk JA, Dobbel skjerm JA, utseende påvirker ikke spillet JA, rundeseed JA og Dagens vakt
+JA.
+
+**measure-weapons:** uendret bånd. Trådløse mus 138 % og Musematta 90 % av snittet (målt uten passive, så Ekstra RAM
+er ikke med).
+
+**Punkt-fristen:** sjekket med et skript: fristen gikk fra 45,0 til 44,0 på ett sekund utenfor sirkelen og sto på
+44,0 etter ett sekund inne.
+
+**I nettleseren:** statistikksiden er sjekket med testrunder (gyldige runder telles, ukjente hjelpemidler og runder
+under 20 sekunder avvises, et navn i innsendingen lagres ikke), «I dag»/«Totalt» og Esc. Elite-advokatene er sjekket
+i `?debug=karakterer` og i spillet (navnelapp, bar, gullkant). Ingen feil i konsollen.
+
+**Stresstest** i `?debug&utenGPU`, «main» (400 advokater, The Matrix, Tofaktor, Kontorprinteren, Ping of Death og
+Anonymous), med elite-advokater satt ut med debug-knappene hvert 20. sekund (Martin-trio, Daniel, Ond Johannes, Torill,
+Nils, Tom Stian, Katja), siden ingen kommer av seg selv mens en boss er ute. Frametid snitt 3,2 ms (oppdatering
+0,8–1,3 ms, tegning 2,7–2,8 ms) og minne 6,9–7,1 MB det første minuttet. Versjon 7.9 målte 2,5 ms uten eliter. **FPS er
+ikke målt:** nettleserpanelet var lite og ble strupet av vinduet (15–17 FPS uansett frametid), som i versjon 7.7.
+Frametiden er godt under 16,7 ms, men 60 FPS på en kontor-PC uten grafikkort bør bekreftes med Chrome eller Edge startet
+med `--disable-gpu` og stresstesten (5 min).
 ## Versjon 7.9 – 2. desember 2026 (endringsprompt 12)
 
 Bygget på versjon 7.8. Fire endringer etter siste playtest. Av det den andre utvikleren har laget, er bare maks nivå

@@ -7,8 +7,9 @@ import { ZONES, GLASS, makeDecor, INSIDE } from './map.js';
 import { makeSprites, ring, splash, drawSprite } from './sprites.js';
 import { Figures, TILE, POSE } from './figures.js';
 import { TYPE_NAMES, figureType } from './enemies.js';
+import { PEOPLE, groupOf } from './colleagues.js';
 import { BitmapFont, textWidth, HEIGHT as FONT_H } from './pixelfont.js';
-import { weaponStats, spiralPos, angelPos, mouseSize, mouseInnerRing } from './weapons.js';
+import { weaponStats, spiralPos, angelPos, mouseSize, mouseInnerRing, mouseTrack } from './weapons.js';
 import { Rng, TAU, mmss } from './utils.js';
 import { makeCanvas, ctx2d } from './pixel.js';
 import { icon } from './icons.js';
@@ -59,6 +60,8 @@ export class Renderer {
     /** @type {{e: any, uid: number, text: string, t: number}[]} */
     this.bubbles = [];
     this.bubbleWait = 2;
+    /** Endringsprompt 13: seconds until an elite lawyer may say something. */
+    this.colleagueWait = 3;
     /** @type {Map<string, HTMLCanvasElement>} */
     this.bubbleCache = new Map();
     /** @type {Map<string, HTMLCanvasElement>} */
@@ -300,6 +303,13 @@ export class Renderer {
       let spr;
       if (l.count >= PS[0]) spr = item.piles[l.count >= PS[2] ? 2 : l.count >= PS[1] ? 1 : 0];
       else if (l.age > fresh) spr = l.xp > 60 ? item.ticketStaleLarge : item.ticketStale;
+      else if (l.src === 'colleague') {
+        // an elite lawyer's gold ticket (Endringsprompt 13), with a still glow under it (no blinking)
+        ctx.globalAlpha = 0.55;
+        drawSprite(ctx, item.ticketGoldGlow, l.x, l.y);
+        ctx.globalAlpha = 1;
+        spr = item.ticketGold;
+      }
       else spr = l.xp > 60 ? item.ticketLarge : item.ticket;
       drawSprite(ctx, spr, l.x, l.y);
     }
@@ -366,7 +376,7 @@ export class Renderer {
         this.drawBoss(s, e, now);
         continue;
       }
-      const sheet = this.fig.sheet(e.type, e.variant);
+      const sheet = this.fig.sheet(figureType(e), e.variant);
       if (e.type === 'urgent') {
         ctx.globalAlpha = fewerFlashes ? 0.8 : 0.7 + Math.sin(now * 8) * 0.2;
         drawSprite(ctx, item.urgentGlow, e.x, e.y - 4);
@@ -376,7 +386,7 @@ export class Renderer {
       // lawyers on their way out (they are faded, the shadow is not) and Frida's friends in a pose.
       const posing = e.type === 'friend' && e.pose >= 0;
       const baked = e.leaving || posing ? null : sheet.shadowed;
-      if (!baked) drawSprite(ctx, shadows[SHADOW[e.type]], e.x, e.y + sheet.h - sheet.ay - 3);
+      if (!baked) drawSprite(ctx, shadows[e.colleague ? 'medium' : SHADOW[e.type]], e.x, e.y + sheet.h - sheet.ay - 3);
       if (e.leaving) ctx.globalAlpha = 0.6;
       if (posing) {
         // Frida's friends raise their phones before they forward the scam emails
@@ -397,7 +407,9 @@ export class Renderer {
           drawSprite(ctx, item.laptopGlow, e.x, e.y - 3);
           ctx.globalAlpha = 1;
         }
-        drawSprite(ctx, item.exclaim, e.x, e.y - sheet.ay - (e.type === 'boss' ? 34 : e.elite ? 30 : 2));
+        // (an elite lawyer's «!» goes above its name tag, Endringsprompt 13)
+        if (e.colleague) drawSprite(ctx, item.exclaim, e.x, e.y - sheet.ay + (sheet.top ?? 0) - 17);
+        else drawSprite(ctx, item.exclaim, e.x, e.y - sheet.ay - (e.type === 'boss' ? 34 : e.elite ? 30 : 2));
       }
     }
     this.drawBars(s, n);
@@ -463,7 +475,7 @@ export class Renderer {
       drawSprite(ctx, item.emailGlow, q.x, q.y);
       ctx.globalAlpha = 1;
       const set = red ? RT : item;
-      const spr = q.kind === 'ticket' ? (red ? RT.ticket : item.ticketShot) : q.kind === 'ticketSmall' ? set.ticketSmall : q.kind === 'paper' ? (red ? RT.paper : item.sheet) : q.kind === 'calendar' ? set.calendar : set.email;
+      const spr = q.kind === 'ticket' ? (red ? RT.ticket : item.ticketShot) : q.kind === 'ticketSmall' ? set.ticketSmall : q.kind === 'paper' ? (red ? RT.paper : item.sheet) : q.kind === 'calendar' ? set.calendar : q.kind === 'bug' ? set.bug : set.email;
       drawSprite(ctx, spr, q.x, q.y + wobble);
     }
 
@@ -723,19 +735,21 @@ export class Renderer {
       const w = p.weapons[i];
       if (w.id !== 'mouse') continue;
       const t = weaponStats(w);
-      // Endringsprompt 12: the track is fixed (never scaled), and from level 5 an inner ring turns the other way
+      // Endringsprompt 12: the track is fixed (only «Ekstra RAM» scales it, Endringsprompt 13), and from level 5 an
+      // inner ring turns the other way
       const inner = mouseInnerRing(w);
       const size = mouseSize(t, p.mod.area);
+      const outerR = mouseTrack(t.track, p.mod.area), innerR = mouseTrack(CONFIG.weapons.mouse.innerTrack, p.mod.area);
       const color = w.evo ? '#8fd3ff' : '#14b8a6';
       ctx.globalAlpha = w.evo ? 0.5 : 0.35;
-      drawSprite(ctx, ring(t.track, color, w.evo ? 3 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
-      if (inner) drawSprite(ctx, ring(CONFIG.weapons.mouse.innerTrack, color, w.evo ? 2 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
+      drawSprite(ctx, ring(Math.round(outerR), color, w.evo ? 3 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
+      if (inner) drawSprite(ctx, ring(Math.round(innerR), color, w.evo ? 2 : 1, 0, w.evo ? 0 : 3), p.x, p.y);
       ctx.globalAlpha = 1;
       const set = w.evo ? item.mouseEvo : item.mouse;
       // A bigger mouse shows its hit area as a faint disc behind it (only once it is bigger than the base size)
       const halo = size > CONFIG.weapons.mouse.base.size + 0.5 ? ring(size, color, 1, 0.25) : null;
       for (let k = 0; k < (inner ? 2 : 1); k++) {
-        const R = k ? CONFIG.weapons.mouse.innerTrack : t.track;
+        const R = k ? innerR : outerR;
         const a0 = k ? w.aim : w.angle;
         for (let j = 0; j < t.count; j++) {
           const a = a0 + (j * TAU) / t.count;
@@ -1090,12 +1104,22 @@ export class Renderer {
     for (let i = 0; i < n; i++) {
       const e = sorted[i];
       if (e.type === 'boss' || e.hp <= 0) continue;
-      // the elites and Frida's friends always show a wide bar
-      const elite = e.elite > 0 || e.type === 'friend';
+      // the elites, the elite lawyers (Endringsprompt 13) and Frida's friends always show a wide bar
+      const elite = e.elite > 0 || e.type === 'friend' || e.colleague > 0;
       if (!elite && !(showAll && e.hp < e.maxHp && t - e.lastHit < 1.5)) continue;
-      const sheet = this.fig.sheet(e.type, e.variant);
+      const sheet = this.fig.sheet(figureType(e), e.variant);
       const w = elite ? 22 : 12;
-      const x = Math.round(e.x - w / 2), y = Math.round(e.y - sheet.ay - (elite ? 14 : 5));
+      // (an elite lawyer's bar sits just over the head, with the name tag over it)
+      const headTop = e.y - sheet.ay + (sheet.top ?? 0);
+      const x = Math.round(e.x - w / 2), y = Math.round(e.colleague ? headTop - 5 - CONFIG.colleagues.tagLift : e.y - sheet.ay - (elite ? 14 : 5));
+      // (the Martins walk in a tight row: only the front one shows the tag, so the three tags never pile up)
+      if (e.colleague && !(e.leader && e.leader.active && e.leader.uid === e.leaderUid)) {
+        // the name tag (first name, in the pixel font); small, and drawn a little see-through so it hides nobody
+        const c = this.labelCanvas(PEOPLE[e.colleague - 1].tag, PEOPLE[e.colleague - 1].evil ? '#ff9a9a' : '#ffe48a');
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(c, Math.round(e.x - c.width / 2), y - c.height);
+        ctx.globalAlpha = 1;
+      }
       this.barX[k] = x;
       this.barY[k] = y;
       this.barW[k] = w;
@@ -1324,16 +1348,40 @@ export class Renderer {
     if (this.bubbleWait <= 0 && b.length < max && visibleCount > 0) {
       this.bubbleWait = 1.5 + this.rng.next() * 2.5;
       const e = this.sorted[this.rng.integer(visibleCount)];
-      if (e && e.type !== 'boss' && !b.some((x) => x.e === e)) {
+      // (the elite lawyers have their own timer below)
+      if (e && e.type !== 'boss' && !e.colleague && !b.some((x) => x.e === e)) {
         const texts = e.type === 'sender' ? SENDER_BUBBLES : CONFIG.bubbles;
         b.push({ e, uid: e.uid, text: texts[this.rng.integer(texts.length)], t: 2.6 });
       }
     }
+    // Endringsprompt 13: an elite lawyer on screen says one of its group's lines now and then – never more than one
+    // bubble from the elite lawyers at a time. Looks only (the renderer's own random stream).
+    const KB2 = CONFIG.colleagues.bubble;
+    this.colleagueWait -= dt;
+    if (this.colleagueWait <= 0) {
+      this.colleagueWait = KB2.min + this.rng.next() * (KB2.max - KB2.min);
+      if (b.length < max && !b.some((x) => x.e.colleague)) {
+        let count = 0;
+        for (let i = 0; i < visibleCount; i++) if (this.sorted[i].colleague) count++;
+        if (count > 0) {
+          let k = this.rng.integer(count);
+          for (let i = 0; i < visibleCount; i++) {
+            const e = this.sorted[i];
+            if (!e.colleague || k-- > 0) continue;
+            const texts = groupOf(e).lines ?? (e.type === 'sender' ? SENDER_BUBBLES : CONFIG.bubbles);
+            b.push({ e, uid: e.uid, text: texts[this.rng.integer(texts.length)], t: KB2.show });
+            break;
+          }
+        }
+      }
+    }
     for (const bo of b) {
       const c = this.bubbleCanvas(bo.text);
-      const sheet = this.fig.sheet(bo.e.type, bo.e.variant);
+      const sheet = this.fig.sheet(figureType(bo.e), bo.e.variant);
       ctx.globalAlpha = Math.min(1, bo.t * 3, (2.6 - bo.t) * 6);
-      ctx.drawImage(c, Math.round(bo.e.x - c.width / 2), Math.round(bo.e.y - sheet.ay - c.height - 2));
+      // (over an elite lawyer's name tag and bar)
+      const lift = bo.e.colleague ? 14 - (sheet.top ?? 0) : 0;
+      ctx.drawImage(c, Math.round(bo.e.x - c.width / 2), Math.round(bo.e.y - sheet.ay - c.height - 2 - lift));
       ctx.globalAlpha = 1;
     }
   }

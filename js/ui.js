@@ -3,14 +3,14 @@
 import { CONFIG, STAT_LABEL } from './config.js';
 import { mmss, formatNumber } from './utils.js';
 import { multText } from './score.js';
-import { weaponName, weaponStats, mouseSize, mouseInnerRing } from './weapons.js';
+import { weaponName, weaponStats, mouseSize, mouseInnerRing, mouseTrack } from './weapons.js';
 import { iconElement, weaponIconId } from './icons.js';
 import { statValue, weaponLevel, passiveMax } from './upgrades.js';
 
 /** @returns {HTMLElement} */
 export const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
-const SCREENS = ['start', 'characterSelect', 'levelUp', 'package', 'pause', 'settings', 'gameOver', 'introAsk'];
+const SCREENS = ['start', 'characterSelect', 'levelUp', 'package', 'pause', 'settings', 'gameOver', 'introAsk', 'statistics'];
 
 /** Where the portraits come from (set by main.js): character no. i in skin no. skin. @type {(i: number, skin?: number) => CanvasImageSource} */
 let portraitSource = () => document.createElement('canvas');
@@ -56,7 +56,8 @@ export function figureElement(i, cssPx = 32, skin = 0) {
   c.height = 32;
   c.className = 'figure';
   const sheet = figureSource(i, skin);
-  /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sheet.canvas, 0, sheet.sy, 32, 32, 0, 0, 32, 32);
+  // (the figures may still be loading right after start: then the canvas stays empty instead of failing)
+  if (sheet) /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sheet.canvas, 0, sheet.sy, 32, 32, 0, 0, 32, 32);
   return crisp(c, cssPx);
 }
 
@@ -221,8 +222,9 @@ export function drawStatSheet(s, holderId = 'levelStats') {
       const label = STAT_LABEL[stat]?.[0] ?? stat;
       let v = t[stat];
       if (stat === 'interval' || stat === 'pause' || stat === 'charge') v *= m.cd;
-      // (the mice's track is fixed and never scaled, Endringsprompt 12; their size is, up to its cap)
+      // (the mice's track is fixed but «Ekstra RAM» scales it, Endringsprompt 13; their size too, up to its cap)
       else if (stat === 'size' && w.id === 'mouse') v = mouseSize(t, m.area);
+      else if (stat === 'track' && w.id === 'mouse') v = mouseTrack(t.track, m.area);
       else if (['radius', 'splash', 'range', 'reach', 'lengthPx', 'width', 'pulseRadius'].includes(stat)) v *= m.area;
       else if (stat === 'duration' || stat === 'life') v *= m.duration;
       add(stat === 'count' || stat === 'perThrow' ? CONFIG.weapons[w.id].countName ?? label : label, statValue(stat, v));
@@ -316,6 +318,89 @@ export function drawLeaderboard(holder, data, ownName) {
   }
   holder.append(tbl);
   if (data.count > data.top.length) holder.append(make('p', 'muted small', `${data.count} har spilt i dag.`));
+}
+
+// ---------- Statistics page (Endringsprompt 13) ----------
+
+const ST = CONFIG.statistics.text;
+/** Fills {key} placeholders in a statistics text. */
+const fill = (text, values) => text.replace(/\{(\w)\}/g, (_, k) => String(values[k] ?? ''));
+const pctText = (p) => String(p).replace('.', ',') + ' %';
+
+/**
+ * One row: a small picture, the name (with an optional second line), a horizontal pixel bar and the value.
+ * @param {HTMLElement} picture @param {string} name @param {string} sub @param {number} share 0–1 of the bar's length @param {string} value
+ */
+function statRow(picture, name, sub, share, value) {
+  const row = make('div', 'statRow');
+  const label = make('div', 'statLabel');
+  label.append(make('span', 'statName', name));
+  if (sub) label.append(make('span', 'statSub', sub));
+  const bar = make('div', 'statBar');
+  const fillBar = make('div', 'statFill');
+  // whole 2 % steps, so the bar ends on a «pixel»
+  fillBar.style.width = Math.max(2, Math.round(share * 50) * 2) + '%';
+  bar.append(fillBar);
+  row.append(picture, label, bar, make('span', 'statValue', value));
+  return row;
+}
+
+/** A section with a heading and rows. @param {string} title @param {HTMLElement[]} rows */
+function statSection(title, rows) {
+  const sec = make('section', 'statSection');
+  sec.append(make('h3', '', title));
+  if (rows.length) sec.append(...rows);
+  else sec.append(make('p', 'muted small', ST.none));
+  return sec;
+}
+
+/** Display name of a weapon, combination ('evo') or passive id. */
+function statItemName(id, kind) {
+  const w = /** @type {any} */ (CONFIG.weapons)[id], p = /** @type {any} */ (CONFIG.passives)[id];
+  if (kind === 'combo') return id === 'matrix' ? w?.name ?? id : w?.combination?.name ?? id;
+  return (kind === 'weapon' ? w?.name : p?.name) ?? id;
+}
+
+/**
+ * Draws the statistics page. data null = the server could not be reached (a friendly message, the game works as before).
+ * @param {HTMLElement} holder
+ * @param {any} data the answer from GET /api/stats, 'loading' while it is being fetched, or null
+ */
+export function drawStatistics(holder, data) {
+  holder.replaceChildren();
+  if (data === 'loading') return void holder.append(make('p', 'muted', ST.loading));
+  if (!data) return void holder.append(make('p', 'muted', ST.unavailable));
+  if (!data.runs) return void holder.append(make('p', 'muted', ST.empty));
+  holder.append(make('p', 'statHeadline', fill(ST.headline, { n: formatNumber(data.runs), h: formatNumber(data.helped) })));
+  const max = (list) => Math.max(1e-9, ...list.map((r) => r.count));
+
+  const played = data.characters.filter((c) => c.count > 0);
+  const top = max(played);
+  const chars = played.map((c) => {
+    const ki = characterIndex(c.id);
+    const k = CONFIG.characters[ki];
+    return statRow(figureElement(ki, 32, 0), k?.name ?? c.id, fill(ST.characterLine, { n: formatNumber(c.count), t: mmss(c.avgTime) }), c.count / top, pctText(c.pct));
+  });
+  const items = (list, kind) => {
+    const m = max(list);
+    return list.map((r) => statRow(iconElement(kind === 'combo' && r.id !== 'matrix' ? 'evo:' + r.id : r.id, 'icon statIcon'), statItemName(r.id, kind), fill(ST.runs, { n: formatNumber(r.count) }), r.count / m, pctText(r.pct)));
+  };
+  const skins = played.map((c) => {
+    const ki = characterIndex(c.id);
+    const k = CONFIG.characters[ki];
+    const share = c.skinCount / Math.max(1, c.count);
+    return statRow(figureElement(ki, 32, c.skin), k?.name ?? c.id, fill(ST.skinLine, { s: k?.skins[c.skin]?.name ?? '', c: formatNumber(c.skinCount) }), share, pctText(Math.round(share * 1000) / 10));
+  });
+
+  const grid = make('div', 'statGrid');
+  grid.append(
+    statSection(ST.characters, chars),
+    statSection(ST.skins, skins),
+    statSection(ST.weapons, items(data.weapons, 'weapon')),
+    statSection(ST.passives, items(data.passives, 'passive')),
+    statSection(ST.combinations, items(data.combinations, 'combo')),
+  );
+  holder.append(grid);
 }
 
 // ---------- Notice board ----------
@@ -809,6 +894,35 @@ export function showCharacterPreview(fig, thomas = null) {
   addTo('friend', 1, 'Venninne 2: glad', 8, -1);
   fridaCard.append(fridaFrames);
   root.append(fridaCard);
+
+  // Endringsprompt 13: the elite lawyers, for approval – standing, walking (animated) and happy, with the gold glow
+  const KC = CONFIG.colleagues;
+  root.append(make2('h1', 'margin:32px 0 4px;font-size:2em', `Elite-advokater (${KC.people.length})`));
+  root.append(make2('p', 'margin:0 0 20px;color:#c8d6e5', 'Laget ut fra bildene av kollegene (bildene ligger ikke i prosjektet). 32 × 40 som seniorpartneren; Ond Johannes er laget fra Johannes sin figur. Utseendet står i js/figures.js (COLLEAGUE_LOOKS), gruppene og replikkene i js/config.js (CONFIG.colleagues). Skap en bestemt elite med knappene «Elite: …» i ?debug.'));
+  const eliteCard = make2('div', 'background:#f4f1ea;color:#1d1626;padding:16px;box-shadow:0 0 0 4px #1d1626');
+  const eliteGrid = make2('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px');
+  KC.people.forEach((person, idx) => {
+    const g = /** @type {any} */ (KC.groups)[person.group];
+    const box = make2('div', 'text-align:center');
+    const row = make2('div', 'display:flex;gap:6px;justify-content:center;margin-bottom:4px');
+    const sh = fig.sheet('colleague', idx);
+    for (const frame of [0, -1, 8]) {
+      const c = document.createElement('canvas');
+      c.width = sh.w;
+      c.height = sh.h;
+      c.style.background = '#a9b8c8';
+      crisp(c, 64);
+      if (frame < 0) animated.push({ c, i: -9, type: 'colleague', variant: idx });
+      else /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(sh.canvas, frame * sh.w, sh.sy, sh.w, sh.h, 0, 0, sh.w, sh.h);
+      row.append(c);
+    }
+    const base = Array.isArray(g.base) ? g.base.map((b) => CONFIG.enemies[b]?.name ?? b).join(' / ') : (CONFIG.enemies[g.base]?.name ?? CONFIG.sender.name);
+    box.append(row, make2('p', 'margin:0;font-weight:bold', person.tag), make2('p', 'margin:0;font-size:0.75em;color:#5d6b7a', `${g.name} · bygger på ${base}`));
+    eliteGrid.append(box);
+  });
+  eliteCard.append(eliteGrid);
+  eliteCard.append(make2('p', 'margin:8px 0 0;font-size:0.8em;color:#5d6b7a;text-align:center', 'Per person: stående · gange (animert) · glad med tommel opp'));
+  root.append(eliteCard);
 
   // Thomas, the boss in the game-over jumpscare (Endringsprompt 9): the client's three images, pixel for pixel
   if (thomas) {

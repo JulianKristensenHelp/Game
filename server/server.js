@@ -9,6 +9,8 @@
 //   GET  /api/leaderboard?date=YYYY-MM-DD&name=Kari  → { date, top: [...], own, count }
 //   POST /api/score  { name, score, time, helped, maxMult, date, character, fired, seed, skin } → { ok, improved, spot }
 //   (fired = the round ended with «Du har fått sparken!» – a boss's countdown ran out)
+//   POST /api/run    { date, character, skin, time, score, helped, weapons:[{id,level,evo}], passives:[{id,level}], combos:[id] } → { ok }
+//   GET  /api/stats?period=today|all  → anonymous counts for the statistics page (Endringsprompt 13)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +35,8 @@ function dateOslo(now = new Date()) {
 
 /**
  * @typedef {{name:string, score:number, time:number, helped:number, maxMult:number, character:string, fired?:boolean, seed?:string, skin?:number}} Row
- * @typedef {{getDay:(date:string)=>Row[], save:(date:string, key:string, row:Row)=>boolean, deleteOlder:(date:string)=>void, type:string}} Store
+ * @typedef {{date:string, character:string, skin:number, time:number, score:number, helped:number, weapons:{id:string, level:number, evo:boolean}[], passives:{id:string, level:number}[], combos:string[]}} Run
+ * @typedef {{getDay:(date:string)=>Row[], save:(date:string, key:string, row:Row)=>boolean, deleteOlder:(date:string)=>void, saveRun:(run:Run)=>void, runs:(date:string|null)=>Run[], type:string}} Store
  */
 
 /** Data files from older versions get the new file name (the content is migrated when it is opened). */
@@ -98,8 +101,21 @@ async function makeSqliteStore() {
     ON CONFLICT (date, name_key) DO UPDATE SET name = excluded.name, score = excluded.score, time = excluded.time,
       helped = excluded.helped, max_mult = excluded.max_mult, character = excluded.character, fired = excluded.fired, seed = excluded.seed, skin = excluded.skin, updated = datetime('now')`);
   const erase = db.prepare('DELETE FROM entries WHERE date < ?');
+  // Endringsprompt 13: anonymous runs for the statistics page. No name, address or seed: only what was played.
+  db.exec(`CREATE TABLE IF NOT EXISTS runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL,
+    character TEXT NOT NULL, skin INTEGER NOT NULL, time INTEGER NOT NULL, score INTEGER NOT NULL, helped INTEGER NOT NULL,
+    weapons TEXT NOT NULL, passives TEXT NOT NULL, combos TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT (datetime('now')))`);
+  db.exec('CREATE INDEX IF NOT EXISTS runs_date ON runs (date)');
+  const addRun = db.prepare('INSERT INTO runs (date, character, skin, time, score, helped, weapons, passives, combos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const runsDay = db.prepare('SELECT * FROM runs WHERE date = ?');
+  const runsAll = db.prepare('SELECT * FROM runs');
+  const parseRun = (r) => ({ ...r, weapons: JSON.parse(r.weapons), passives: JSON.parse(r.passives), combos: JSON.parse(r.combos) });
   return {
     type: 'SQLite',
+    saveRun: (r) => void addRun.run(r.date, r.character, r.skin, r.time, r.score, r.helped, JSON.stringify(r.weapons), JSON.stringify(r.passives), JSON.stringify(r.combos)),
+    runs: (date) => /** @type {any[]} */ (date ? runsDay.all(date) : runsAll.all()).map(parseRun),
     getDay: (date) => /** @type {any[]} */ (load.all(date)).map((r) => ({ ...r, fired: !!r.fired })),
     save(date, key, row) {
       const old = /** @type {any} */ (getOne.get(date, key));
@@ -127,8 +143,22 @@ function makeFileStore() {
     /* new file */
   }
   const write = () => fs.writeFileSync(file, JSON.stringify(data));
+  // Endringsprompt 13: the anonymous runs live in their own file (a plain list)
+  const runsFile = path.join(DATA_FOLDER, 'runs.json');
+  /** @type {Run[]} */
+  let runs = [];
+  try {
+    runs = JSON.parse(fs.readFileSync(runsFile, 'utf8'));
+  } catch {
+    /* new file */
+  }
   return {
     type: 'JSON-fil',
+    saveRun(r) {
+      runs.push(r);
+      fs.writeFileSync(runsFile, JSON.stringify(runs));
+    },
+    runs: (date) => (date ? runs.filter((r) => r.date === date) : runs),
     getDay: (date) => Object.values(data[date] || {}).sort((a, b) => b.score - a.score || b.time - a.time),
     save(date, key, row) {
       const day = (data[date] ||= {});
@@ -211,17 +241,109 @@ function validate(body) {
 
 /** Limits the number of submissions per minute per address. */
 const submissions = new Map();
-function tooMany(ip) {
+/** @param {string} ip @param {Map<string, number[]>} [map] @param {number} [max] */
+function tooMany(ip, map = submissions, max = T.maxSubmissionsPerMinute) {
   const now = Date.now();
-  const list = (submissions.get(ip) || []).filter((t) => now - t < 60_000);
-  if (list.length >= T.maxSubmissionsPerMinute) {
-    submissions.set(ip, list);
+  const list = (map.get(ip) || []).filter((t) => now - t < 60_000);
+  if (list.length >= max) {
+    map.set(ip, list);
     return true;
   }
   list.push(now);
-  submissions.set(ip, list);
-  if (submissions.size > 5000) submissions.clear();
+  map.set(ip, list);
+  if (map.size > 5000) map.clear();
   return false;
+}
+
+// ---------- Anonymous statistics (Endringsprompt 13) ----------
+
+const S = CONFIG.statistics;
+const runLimit = new Map();
+const isCount = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+
+/**
+ * Checks an anonymous run. Only known ids and plausible numbers are kept; anything that identifies a player (name,
+ * seed) is never read.
+ * @returns {{error: string} | {run: Run}}
+ */
+function validateRun(body) {
+  if (!body || typeof body !== 'object') return { error: 'Ugyldig innsending.' };
+  const date = dateOslo();
+  if (body.date !== date && body.date !== dateOslo(new Date(Date.now() - 3 * 3600 * 1000))) return { error: 'Runden gjelder ikke dagens vakt.' };
+  const { time, score, helped } = body;
+  if (typeof time !== 'number' || !Number.isFinite(time) || time < S.minTime || time > 6 * 3600) return { error: 'Urealistisk tid.' };
+  if (!isCount(score, maxRealisticScore(time)) || !isCount(helped, 50 + time * T.maxHelpedPerSecond)) return { error: 'Ugyldige tall i innsendingen.' };
+  const k = CONFIG.characters.find((c) => c.id === body.character);
+  if (!k) return { error: 'Ukjent karakter.' };
+  const list = (v) => (Array.isArray(v) && v.length <= S.maxItems ? v : null);
+  const weapons = list(body.weapons), passives = list(body.passives), combos = list(body.combos);
+  if (!weapons || !passives || !combos) return { error: 'Ugyldig innsending.' };
+  const W = CONFIG.weapons, P = CONFIG.passives, maxLevel = CONFIG.limits.weaponLevel + 1;
+  const okWeapon = (w) => w && typeof w.id === 'string' && Object.hasOwn(W, w.id) && isCount(w.level, maxLevel) && w.level >= 1;
+  const okPassive = (p) => p && typeof p.id === 'string' && Object.hasOwn(P, p.id) && isCount(p.level, 99) && p.level >= 1;
+  const okCombo = (c) => typeof c === 'string' && Object.hasOwn(W, c) && (c === 'matrix' || !!(/** @type {any} */ (W[c]).combination));
+  if (!weapons.every(okWeapon) || !passives.every(okPassive) || !combos.every(okCombo)) return { error: 'Ugyldig innsending.' };
+  const unique = (a) => new Set(a).size === a.length;
+  if (!unique(weapons.map((w) => w.id)) || !unique(passives.map((p) => p.id)) || !unique(combos)) return { error: 'Ugyldig innsending.' };
+  return {
+    run: {
+      date: body.date, character: k.id, skin: skinOf(k.id, body.skin), time: Math.round(time), score, helped,
+      weapons: weapons.map((w) => ({ id: w.id, level: w.level, evo: w.evo === true })),
+      passives: passives.map((p) => ({ id: p.id, level: p.level })),
+      combos: combos.slice(),
+    },
+  };
+}
+
+/** Counted statistics per period, kept for a short while. @type {Map<string, {at:number, data:any}>} */
+const statsCache = new Map();
+
+/**
+ * Counts everything the statistics page shows. Shares are of all runs in the period (a weapon held in 30 of 100 runs = 30 %).
+ * @param {Run[]} runs
+ */
+function countStats(runs) {
+  const n = runs.length;
+  const pct = (c) => (n ? Math.round((c / n) * 1000) / 10 : 0);
+  /** @param {Map<string, number>} map @param {number} top */
+  const ranked = (map, top) => [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, top).map(([id, count]) => ({ id, count, pct: pct(count) }));
+  const add = (map, key) => map.set(key, (map.get(key) || 0) + 1);
+  const weapons = new Map(), passives = new Map(), combos = new Map();
+  /** @type {Record<string, {count:number, time:number, skins:number[]}>} */
+  const chars = {};
+  let helped = 0;
+  for (const r of runs) {
+    helped += r.helped;
+    const c = (chars[r.character] ||= { count: 0, time: 0, skins: [] });
+    c.count++;
+    c.time += r.time;
+    c.skins[r.skin] = (c.skins[r.skin] || 0) + 1;
+    for (const w of r.weapons) add(weapons, w.id);
+    for (const p of r.passives) add(passives, p.id);
+    for (const id of r.combos) add(combos, id);
+  }
+  const characters = CONFIG.characters.map((k) => {
+    const c = chars[k.id] || { count: 0, time: 0, skins: [] };
+    let skin = 0;
+    for (let i = 1; i < c.skins.length; i++) if ((c.skins[i] || 0) > (c.skins[skin] || 0)) skin = i;
+    return { id: k.id, count: c.count, pct: pct(c.count), avgTime: c.count ? Math.round(c.time / c.count) : 0, skin, skinCount: c.skins[skin] || 0 };
+  }).sort((a, b) => b.count - a.count);
+  return {
+    runs: n, helped, characters,
+    weapons: ranked(weapons, S.topWeapons), passives: ranked(passives, S.topPassives), combinations: ranked(combos, S.topCombinations),
+  };
+}
+
+/** @param {'today'|'all'} period */
+function statistics(period) {
+  const date = dateOslo();
+  const key = period === 'all' ? 'all' : date;
+  const hit = statsCache.get(key);
+  if (hit && Date.now() - hit.at < S.cacheSeconds * 1000) return hit.data;
+  const data = { period, date, ...countStats(store.runs(period === 'all' ? null : date)) };
+  statsCache.set(key, { at: Date.now(), data });
+  if (statsCache.size > 10) statsCache.clear();
+  return data;
 }
 
 // ---------- HTTP ----------
@@ -248,12 +370,12 @@ function leaderboard(date, name) {
   return { date, top: all.slice(0, T.show), own, count: all.length };
 }
 
-function readBody(req) {
+function readBody(req, limit = 2000) {
   return new Promise((resolve, reject) => {
     let text = '';
     req.on('data', (bit) => {
       text += bit;
-      if (text.length > 2000) {
+      if (text.length > limit) {
         reject(new Error('for stor'));
         req.destroy();
       }
@@ -287,6 +409,24 @@ const server = http.createServer(async (req, res) => {
       const improved = store.save(v.date, v.key, v.row);
       const list = leaderboard(v.date, v.row.name);
       return json(res, 200, { ok: true, improved, spot: list.own?.spot ?? 0 });
+    }
+    // Endringsprompt 13: anonymous runs in, counted statistics out
+    if (urlPath === '/api/run' && req.method === 'POST') {
+      if (tooMany(req.socket.remoteAddress || '?', runLimit, S.maxRunsPerMinute)) return json(res, 429, { error: 'For mange innsendinger.' });
+      let body;
+      try {
+        body = JSON.parse(String(await readBody(req, 4000)));
+      } catch {
+        return json(res, 400, { error: 'Ugyldig innsending.' });
+      }
+      const v = validateRun(body);
+      if ('error' in v) return json(res, 400, { error: v.error });
+      store.saveRun(v.run);
+      statsCache.clear();
+      return json(res, 200, { ok: true });
+    }
+    if (urlPath === '/api/stats' && req.method === 'GET') {
+      return json(res, 200, statistics(url.searchParams.get('period') === 'all' ? 'all' : 'today'));
     }
     if (urlPath.startsWith('/api/')) return json(res, 404, { error: 'Fant ikke.' });
 

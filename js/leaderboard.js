@@ -66,3 +66,25 @@ export function submitScore(entry) {
     body: JSON.stringify(entry),
   });
 }
+
+/**
+ * Endringsprompt 13: sends a finished run to the anonymous statistics (no name, no seed: only what was played).
+ * Failures are ignored by the caller – the game never depends on it.
+ * @param {{date:string, character:string, skin:number, time:number, score:number, helped:number, weapons:{id:string, level:number, evo:boolean}[], passives:{id:string, level:number}[], combos:string[]}} run
+ * @returns {Promise<{ok: boolean}>}
+ */
+export function submitRun(run) {
+  return request(`${API}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(run),
+  });
+}
+
+/**
+ * Fetches the counted statistics for the statistics page.
+ * @param {'today'|'all'} period
+ */
+export function fetchStats(period) {
+  return request(`${API}/stats?period=${period}`);
+}

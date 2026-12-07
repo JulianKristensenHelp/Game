@@ -16,7 +16,8 @@ const CS = CONFIG.cloudSync;
  * xp = full experience (a stale ticket or a pile pays CONFIG.tickets.staleXp of it), pts = the point base that the age factor is applied to,
  * age = seconds since it was dropped (for a pile: its point-weighted age), count = tickets in it (1 = a single ticket).
  * dragged = flying toward the player. sync = pulled in by «Sky-synk» (arrives within its pull time).
- * src = where it came from, only for the debug log of experience sources: '' (an ordinary lawyer), 'partner' or 'lunch'.
+ * src = where it came from, only for the debug log of experience sources: '' (an ordinary lawyer), 'partner', 'lunch'
+ * or 'colleague' (an elite lawyer, Endringsprompt 13 – drawn as a gold ticket; looks only).
  */
 export function makeTicket() {
   return { x: 0, y: 0, xp: 0, pts: 0, age: 0, count: 1, dragged: false, sync: false, src: '' };
