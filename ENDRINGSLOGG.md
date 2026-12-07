@@ -1,5 +1,19 @@
 # Endringslogg
 
+## Versjon 8.0.1 – 7. desember 2026 (elite-advokatene lettere å skille)
+
+Etter at figurene ble sammenlignet med bildene de bygger på, var flere for like i spillet. Bare utseendet er endret
+(`COLLEAGUE_LOOKS` og tegningen av elite-advokatene i `js/figures.js`); ingen tall, ingen spillregler.
+- **Briller** tegnes som innfatning med lyst glass ved siden av øyet (var en mørk blokk som så ut som solbriller):
+  Torill og Anders.
+- **QA-ene** holder en mindre laptop lavere foran seg, så klærne synes: Torills blazer med hvit skjorte, Stians sorte
+  piké og Katjas lyseblå skjorte.
+- **Torill** har håret strøket bakover med en liten knute bak (ny frisyre `pulledBack`) i stedet for hestehale.
+- **Høyde og kropp** følger bildene: Stian, Anders (høye og slanke), Martin M. J. og Bjørn Olof er høyere,
+  Katja og Mona lavere, Martin S. L. bredere og Nathalie smalere.
+- **Farger:** Martin S. L. har tydeligere rødt hår og skjegg, Daniel en klarere blå dress, Anders mer gyllent hår,
+  Mona litt varmere krøller.
+- Simulatoren: utseende påvirker ikke spillet JA, deterministisk JA. Ingen feil i konsollen.
 ## Versjon 8.0 – 7. desember 2026 (endringsprompt 13)
 
 Bygget på versjon 7.9. Elite-advokater laget etter ekte kolleger, en anonym statistikkside og to balanseendringer.

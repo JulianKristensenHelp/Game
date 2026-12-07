@@ -419,6 +419,8 @@ Tallene står i CONFIG.sender og CONFIG.enemyShots.
 Fra 2:30 dukker det opp **elite-advokater** laget etter ekte kolleger: en egen pikselfigur (32 × 40, like stor som
 seniorpartneren) med gangsyklus i fire bilder, et glad bilde med smil og tommel opp, en tynn gullkant og en liten
 navnelapp med fornavnet over frustrasjonsbaren. Figurene er tegnet i kode (`COLLEAGUE_LOOKS` i `js/figures.js`).
+Hver har egen frisyre, hårfarge, klær, høyde og kroppsform etter bildet, så de skal kunne skilles fra hverandre i
+spillet også uten navnelappen.
 **Bildene av kollegene brukes bare som forelegg og ligger ikke i prosjektet eller den publiserte versjonen.**
 
 - **Styrke:** 4 × frustrasjon og 4 × poeng av grunntypen (fart og skade som grunntypen). Når en elite er hjulpet,

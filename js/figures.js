@@ -205,34 +205,34 @@ export const NORDIC = /** @type {(Variant & {skinHex: string, belt: string, shoe
  */
 const CALM = { ...COMMON, face: 'calm', neck: 'none' };
 export const COLLEAGUE_LOOKS = [
-  // QA: Torill – dark blond hair pulled back, black glasses, black blazer over a white shirt, jeans
-  { ...CALM, id: 'torill', skin: 0, skinHex: '#f3cfb6', style: 'ponytail', hair: '#a5804c', glasses: true, top: 'dress', clothes: '#1f1f26', shirt: '#f4f6f8', pants: '#3f5f93', belt: '#5a3a22', accent: '#a5804c', item: 'openLaptop' },
+  // QA: Torill – ash-blond hair pulled back in a knot, black glasses, black blazer over a white shirt, jeans
+  { ...CALM, id: 'torill', skin: 0, skinHex: '#f3cfb6', style: 'pulledBack', hair: '#9c8158', glasses: true, top: 'dress', clothes: '#1f1f26', shirt: '#f4f6f8', pants: '#3f5f93', belt: '#5a3a22', accent: '#a5804c', item: 'openLaptop' },
   // QA: Stian – blond hair swept up, black knitted polo, navy trousers
-  { ...CALM, id: 'stian', skin: 0, skinHex: '#f1c9a8', style: 'slickedBack', hair: '#dcb86c', top: 'knitPolo', clothes: '#1b1b21', shirt: '#1b1b21', pants: '#252e48', item: 'openLaptop' },
+  { ...CALM, id: 'stian', skin: 0, skinHex: '#f1c9a8', style: 'slickedBack', hair: '#e8c878', height: 2, top: 'knitPolo', clothes: '#1b1b21', shirt: '#1b1b21', pants: '#252e48', item: 'openLaptop' },
   // QA: Katja – long dark hair, light blue shirt, black trousers
-  { ...CALM, id: 'katja', skin: 1, skinHex: '#ecc4a2', style: 'long', hair: '#2b1d18', top: 'shirt', clothes: '#cfe0f5', shirt: '#cfe0f5', pants: '#1d1d23', item: 'openLaptop' },
+  { ...CALM, id: 'katja', skin: 1, skinHex: '#ecc4a2', style: 'long', hair: '#2b1d18', height: -1, width: -1, top: 'shirt', clothes: '#cfe0f5', shirt: '#cfe0f5', pants: '#1d1d23', item: 'openLaptop' },
   // QA: Ond Johannes – drawn from Johannes's pixel art (Figures.evilSheet); this entry only holds the place
   { ...CALM, id: 'ondJohannes', evil: true, skin: 1, style: 'short', hair: 'blond', clothes: '#1b1b21', shirt: '#1b1b21', pants: '#1b1b21' },
   // The Martins: Martin Sirnes Langtvet – ginger hair and beard, dark check blazer over a white T-shirt, jeans
-  { ...CALM, id: 'martinSL', skin: 0, skinHex: '#f2cdb0', style: 'short', hair: '#b8703a', beard: 'beard', beardHex: '#a35f2e', top: 'dress', pattern: 'check', clothes: '#3b3e45', shirt: '#f4f6f8', accent: '#7b5c3e', pants: '#6f88ab', item: 'laptop' },
+  { ...CALM, id: 'martinSL', skin: 0, skinHex: '#f2cdb0', style: 'short', hair: '#c8642a', beard: 'beard', beardHex: '#b8581f', width: 1, top: 'dress', pattern: 'check', clothes: '#3b3e45', shirt: '#f4f6f8', accent: '#7b5c3e', pants: '#6f88ab', item: 'laptop' },
   // Martin Marelis Johnsen – short dark-blond hair, burgundy quarter-zip with a white collar, beige chinos
-  { ...CALM, id: 'martinMJ', skin: 0, skinHex: '#f0c7a6', style: 'short', hair: '#a8854f', top: 'zip', clothes: '#6d1f2f', shirt: '#f4f6f8', pants: '#c2a682', item: 'laptop' },
+  { ...CALM, id: 'martinMJ', skin: 0, skinHex: '#f0c7a6', style: 'short', hair: '#a8854f', height: 1, top: 'zip', clothes: '#6d1f2f', shirt: '#f4f6f8', pants: '#c2a682', item: 'laptop' },
   // Martin Kvam – brown tousled hair, full brown beard, blue eyes, a heather-blue sweater (his photo is greyscale)
   { ...CALM, id: 'martinK', skin: 0, skinHex: '#f2cdb0', style: 'fringe', hair: '#6b4429', beard: 'beard', beardHex: '#5e3a22', eyeHex: '#3a86e0', top: 'sweater', clothes: '#55708f', shirt: '#55708f', pants: '#2e3440', item: 'laptop' },
   // Infrastruktur: Daniel – long curly black hair and beard, navy suit and a blue shirt
-  { ...CALM, id: 'daniel', skin: 4, skinHex: '#a46d45', style: 'longCurly', hair: '#1c1615', beard: 'beard', beardHex: '#1c1615', top: 'dress', clothes: '#2b3f7c', shirt: '#5b79b8', pants: '#2b3f7c', belt: '#5a3a22', width: 1, height: 1, item: 'laptop' },
+  { ...CALM, id: 'daniel', skin: 4, skinHex: '#a46d45', style: 'longCurly', hair: '#1c1615', beard: 'beard', beardHex: '#1c1615', top: 'dress', clothes: '#2f4f9c', shirt: '#6d87c2', pants: '#2f4f9c', belt: '#5a3a22', width: 1, height: 1, item: 'laptop' },
   // Infrastruktur: Tom Stian – bald with a short white beard, blue-and-green plaid shirt, khaki trousers
   { ...CALM, id: 'tomStian', skin: 1, skinHex: '#f0bf9f', style: 'bald', hair: '#c9b49a', beard: 'beard', beardHex: '#e6e0d6', top: 'shirt', pattern: 'plaid', clothes: '#3a6fc4', shirt: '#e8eef6', accent: '#2a9c86', pants: '#a8946a', width: 1, height: 1, item: 'laptop' },
   // Front enders: Nils – short black hair, navy sweater, black trousers
   { ...CALM, id: 'nils', skin: 2, skinHex: '#dba57c', style: 'short', hair: '#1c1615', top: 'sweater', clothes: '#1f2a4a', shirt: '#1f2a4a', pants: '#1d1d22', item: 'laptop' },
   // Anders – blond hair swept up, dark glasses, a cream shirt, navy trousers with a dark belt
-  { ...CALM, id: 'anders', skin: 0, skinHex: '#f6d2b8', style: 'slickedBack', hair: '#e2c070', glasses: true, top: 'shirt', clothes: '#efe6cf', shirt: '#efe6cf', pants: '#24315a', belt: '#2a1f18', item: 'folder' },
+  { ...CALM, id: 'anders', skin: 0, skinHex: '#f6d2b8', style: 'slickedBack', hair: '#d9a85a', glasses: true, height: 2, width: -1, top: 'shirt', clothes: '#efe6cf', shirt: '#efe6cf', pants: '#24315a', belt: '#2a1f18', item: 'folder' },
   // Bjørn Olof – short light-brown hair and stubble, navy blazer over a dark grey shirt, beige trousers
-  { ...CALM, id: 'bjornOlof', skin: 1, skinHex: '#efc4a2', style: 'short', hair: '#8a6a48', beard: 'stubble', beardHex: '#7a5a3a', top: 'dress', clothes: '#27304f', shirt: '#4a4a52', pants: '#b9a07c', item: 'folder' },
+  { ...CALM, id: 'bjornOlof', skin: 1, skinHex: '#efc4a2', style: 'short', hair: '#8a6a48', beard: 'stubble', beardHex: '#7a5a3a', height: 1, top: 'dress', clothes: '#27304f', shirt: '#4a4a52', pants: '#b9a07c', item: 'folder' },
   // Nathalie – long dark-brown hair with a middle part, a white blouse, a small necklace, light grey trousers
-  { ...CALM, id: 'nathalie', skin: 1, skinHex: '#eec29e', style: 'longPart', hair: '#3b2519', top: 'blouse', clothes: '#f6f4ef', shirt: '#f6f4ef', necklace: true, pants: '#b8b8be', item: 'folder' },
+  { ...CALM, id: 'nathalie', skin: 1, skinHex: '#eec29e', style: 'longPart', hair: '#3b2519', width: -1, top: 'blouse', clothes: '#f6f4ef', shirt: '#f6f4ef', necklace: true, pants: '#b8b8be', item: 'folder' },
   // Mona – curly auburn hair to the shoulders, a burgundy dress
-  { ...CALM, id: 'mona', skin: 0, skinHex: '#f3cdb2', style: 'curlyBob', hair: '#7c3f22', top: 'sweater', skirt: true, clothes: '#8e1f30', shirt: '#8e1f30', pants: '#8e1f30', item: 'folder' },
+  { ...CALM, id: 'mona', skin: 0, skinHex: '#f3cdb2', style: 'curlyBob', hair: '#8a4422', height: -1, top: 'sweater', skirt: true, clothes: '#8e1f30', shirt: '#8e1f30', pants: '#8e1f30', item: 'folder' },
 ];
 
 /** Boss 2 has no person to vary – one look. */
@@ -337,6 +337,8 @@ function drawFigure(type, v, frame, mirror = false) {
   /** Endringsprompt 13: a person (the elite lawyers) can have their own clothes and item instead of the type's. */
   const clothes = v.top ?? T.clothes;
   const item = v.item ?? T.item;
+  /** An elite lawyer (a real colleague): own beard colour, glasses and a smaller laptop. */
+  const own = type === 'colleague';
 
   const bottom = T.h - T.margin;
   const legs = T.legs + v.height;
@@ -388,6 +390,9 @@ function drawFigure(type, v, frame, mirror = false) {
     r.rect(cx + rx - 1 * k, cy - 3 * k, 2 * k, k, I.ACC);
   } else if (v.style === 'bun') {
     hairArea((x, y) => inE(x, y, cx, cy - ry - 0.5 * k, 3 * k, 2.5 * k), cx - 4 * k, cy - ry - 4 * k, cx + 4 * k, cy - ry + 2 * k);
+  } else if (v.style === 'pulledBack') {
+    // Elite lawyers: hair pulled back into a small knot that peeks out behind the head
+    hairArea((x, y) => inE(x, y, cx + rx - 0.5, cy - ry * 0.35, 2.2, 2.4), cx + rx - 3, cy - ry - 2, cx + rx + 3, cy + 1);
   }
 
   // 2. Legs and shoes (or skirt)
@@ -627,6 +632,15 @@ function drawFigure(type, v, frame, mirror = false) {
     r.rect(kV + 1, py + 6, kb - 2, 1, I.ITEM + 1);
     r.rect(kV, py + 3, 2, 2, I.SKIN);
     r.rect(kH - 2, py + 3, 2, 2, I.SKIN);
+  } else if (item === 'openLaptop' && own) {
+    // Elite lawyers: a smaller open laptop held low, so the person's own clothes stay visible above it
+    const ly = kTop + Math.round(T.kh * 0.45);
+    r.rect(cx - 4, ly, 8, 5, I.ITEM);
+    r.rect(cx - 4, ly, 8, 1, I.ITEM + 2);
+    r.rect(cx + 3, ly + 1, 1, 4, I.ITEM + 1);
+    r.px(cx - 1, ly + 2, I.PURPLE);
+    r.rect(cx - 6, ly + 2, 2, 2, I.SKIN);
+    r.rect(cx + 4, ly + 2, 2, 2, I.SKIN);
   } else if (item === 'openLaptop') {
     // open laptop held in front of the chest (the lid faces us)
     const ly = kTop + 1;
@@ -654,7 +668,6 @@ function drawFigure(type, v, frame, mirror = false) {
   }
 
   // 6. Beard (Endringsprompt 13: the elite lawyers have their own beard colour, and a short stubble)
-  const own = type === 'colleague';
   const beardPx = (x, y) => (own ? r.px(x, y, x + 0.5 > cx + rx * 0.35 ? I.BEARD + 1 : I.BEARD) : hairPx(x, y));
   if (v.beard === 'beard') {
     for (let y = cy; y <= cy + ry + 1; y++) for (let x = cx - rx; x <= cx + rx; x++) {
@@ -767,6 +780,11 @@ function drawFigure(type, v, frame, mirror = false) {
       break;
     case 'ponytail': cap(0.35, -1); break;
     case 'bun': cap(0.4, -2); break;
+    case 'pulledBack':
+      // smooth hair pulled back: covers the top of the head, short at the sides, a light streak where it is combed
+      cap(0.42, -1, 1);
+      for (let x = cx - rx + 2; x < cx + rx - 1; x += 2) r.px(x, cy - ry + 1, H + 2);
+      break;
     case 'curly':
       hairArea((x, y) => {
         const inside = inE(x, y, cx, cy, rx + 1.4, ry + 1.4) || (inE(x, y, cx, cy, rx + 2.4, ry + 2.4) && (x + y) % 3 === 0);
@@ -829,7 +847,19 @@ function drawFigure(type, v, frame, mirror = false) {
   }
 
   // 9. Glasses and earrings
-  if (v.glasses) {
+  if (v.glasses && own && k === 1) {
+    // Elite lawyers (follow-up to Endringsprompt 13): a 4 × 4 frame with the eye and a light lens pixel inside, so the
+    // glasses read as glasses and not as sunglasses at 1×
+    for (const ox of [eyeL, eyeR]) {
+      const x0 = cx + ox - 1;
+      r.rect(x0, cy - 1, 4, 1, I.GLASSES);
+      r.rect(x0, cy + 2, 4, 1, I.GLASSES);
+      r.rect(x0, cy, 1, 2, I.GLASSES);
+      r.rect(x0 + 3, cy, 1, 2, I.GLASSES);
+      if (!happy) r.rect(cx + ox + 1, cy, 1, 2, I.OUT_LIGHT);
+    }
+    r.px(cx, cy, I.GLASSES);
+  } else if (v.glasses) {
     // Thin frame (1 pixel) around each eye, and a bridge between
     let lEdge = 0, rEdge = 0;
     for (const ox of [eyeL, eyeR]) {
