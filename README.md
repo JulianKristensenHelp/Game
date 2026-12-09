@@ -165,6 +165,7 @@ powershell -ExecutionPolicy Bypass -File start.ps1
 | `PORT` | `3000` | HTTP port |
 | `DATA_DIR` | `server/data` | Where the leaderboard database (`leaderboard.db`) is stored |
 | `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so submissions are rate-limited per caller (last `X-Forwarded-For` entry) instead of per proxy |
+| `STORE` | `sqlite` | Set to `json` to keep the leaderboard in plain files (`leaderboard.json`, `runs.json`) instead of SQLite. Use it when `DATA_DIR` is a network share, such as `/home` on Azure App Service |
 
 Example: `PORT=8080 DATA_DIR=/var/lib/hds node server/server.js`
 
@@ -202,15 +203,29 @@ check stops the deploy), stages only the runtime files (`index.html`, `package.j
 One-time setup in Azure:
 
 1. Create a **Linux** App Service on Basic B1 or higher with the **Node 22 LTS** stack. Keep it at one instance:
-   the leaderboard is a local SQLite file and the rate limiter lives in memory.
+   the leaderboard is a local file and the rate limiter lives in memory.
 2. App settings: `DATA_DIR=/home/data` (the persistent share; the code folder is replaced on every deploy),
-   `TRUST_PROXY=1` and `SCM_DO_BUILD_DURING_DEPLOYMENT=false`. Startup command: `node server/server.js`.
-   Turn on Always On.
+   `STORE=json`, `TRUST_PROXY=1` and `SCM_DO_BUILD_DURING_DEPLOYMENT=false`. Startup command:
+   `node server/server.js`. Turn on Always On and HTTPS Only.
+   `STORE=json` matters: `/home` is a network share, and SQLite's file locking is not reliable on it. With plain
+   JSON files no database is involved at all.
 3. Create an app registration (or user-assigned managed identity) with a **federated credential** for this
    repository and branch `main` (`repo:<owner>/<repo>:ref:refs/heads/main`), and give it the
    *Website Contributor* role on the web app.
-4. For internal-only access, add a private endpoint in the VNet the office VPN reaches, add the internal host
-   name as a custom domain with a certificate, and point internal DNS at the private endpoint.
+4. Custom domain (for example `spill.example.no`). In the web app, open **Custom domains → Add custom domain**
+   and copy the *Custom Domain Verification ID*. In the domain's public DNS zone add:
+
+   | Type | Host | Value |
+   | --- | --- | --- |
+   | `CNAME` | `spill` | `<app>.azurewebsites.net` (directly, not through another CNAME) |
+   | `TXT` | `asuid.spill` | the Custom Domain Verification ID |
+
+   Validate and add the domain, then choose **App Service Managed Certificate** (free, renews itself, needs Basic
+   or higher) and the binding *SNI SSL*. Nothing in the game refers to its own host name, so no setting changes.
+   The managed certificate is validated from the internet. If the app is locked down (step 5, or IP restrictions),
+   expect to upload your own certificate instead.
+5. Optional, internal-only access: add a private endpoint in the VNet the office VPN reaches, bind the host name
+   with your own certificate, and point internal DNS at the private endpoint.
 
 One-time setup in GitHub (Settings → Secrets and variables → Actions):
 
@@ -222,15 +237,18 @@ One-time setup in GitHub (Settings → Secrets and variables → Actions):
 | Secret | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the web app |
 | Variable | `DEPLOY_RUNNER` | Optional. Label of a self-hosted Linux runner (see below) |
 
-**The deploy has to reach the app's deployment site (`<app>.scm.azurewebsites.net`).** A private endpoint makes
-that site private too, so GitHub's own runners cannot deploy to it. Pick one:
+**The deploy has to reach the app's deployment site (`<app>.scm.azurewebsites.net`).** With a public app this
+just works. A private endpoint (step 5) makes that site private too, so GitHub's own runners cannot deploy to it.
+In that case pick one:
 
 - Keep public network access enabled, set the main site's access restrictions to deny everything, and give the
   *Advanced tool site* its own rules that allow the deploy. Players still only get in through the private endpoint.
 - Or run the job on a self-hosted Linux runner inside the network and set `DEPLOY_RUNNER` to its label.
 
-After the first deploy, check the log stream for `Toppliste-lagring: SQLite (/home/data)`. If it says `JSON-fil`,
-the Node version on the app is too old for built-in SQLite.
+The first deploy happens on the first push to `main` after the setup above, or from **Actions → Deploy to Azure →
+Run workflow**. Afterwards, check the log stream for `Toppliste-lagring: JSON-fil (/home/data)` and
+`Stoler på X-Forwarded-For fra proxyen (TRUST_PROXY).` If either line is missing or says something else, an app
+setting from step 2 is not in place. The scoreboard is the two files in `/home/data`; copy them to back it up.
 
 **Static hosting only:** `index.html`, `css/`, `js/` and `fonts/` can go on any static host. For example,
 `python -m http.server` works for local testing. The game is fully playable, but it shows "Topplisten er

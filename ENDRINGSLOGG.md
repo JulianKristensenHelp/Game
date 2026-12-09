@@ -14,7 +14,14 @@ Bygget på versjon 8.0.1. Spillet er uendret. Bare serveren og utrullingen er be
 ### Nytt
 - **Automatisk utrulling til Azure App Service** ved push til `main` (`.github/workflows/deploy.yml`). Jobben
   kjører simulatoren og stopper hvis en determinisme-sjekk svarer «NEI», pakker bare filene serveren trenger,
-  prøvestarter pakken og ruller den ut. Oppsettet er beskrevet i README og DOKUMENTASJON.
+  prøvestarter pakken og ruller den ut. Oppsettet er beskrevet i README og DOKUMENTASJON, også hvordan spillet
+  legges under et eget domenenavn.
+- **Topplisten uten database (`STORE=json`).** Med innstillingen lagrer serveren topplisten og de anonyme rundene
+  i vanlige filer (`leaderboard.json` og `runs.json`) i stedet for SQLite. Det er ment for Azure App Service, der
+  den varige disken `/home` er en nettverksdisk som SQLite ikke kan låse filer trygt på. Uten innstillingen
+  brukes SQLite som før.
+- Filene skrives nå til en midlertidig fil som så bytter plass med den gamle. En omstart midt i en skriving
+  etterlater dermed den gamle fila hel, i stedet for en halv.
 
 ## Versjon 8.0.1 – 7. desember 2026 (elite-advokatene lettere å skille)
 

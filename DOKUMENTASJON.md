@@ -30,6 +30,9 @@ Det samme gjelder verktøyene: `powershell -File tools/node.ps1 tools/simulate.j
 
 - Topplisten lagres i `server/data/leaderboard.db` (SQLite). Mappen kan flyttes med `DATA_DIR`.
   **Ikke legg databasen i en OneDrive-/SharePoint-synkronisert mappe** – synkroniseringen kan låse fila.
+- Med miljøvariabelen `STORE=json` lagres topplisten i stedet i vanlige filer (`leaderboard.json` og `runs.json`
+  i samme mappe), helt uten database. Bruk det når mappen ligger på en nettverksdisk, som `/home` i Azure App
+  Service: der er ikke låsingen SQLite trenger til å stole på.
 - Bare `index.html`, `css/`, `js/` og `fonts/` ligger åpent på nett. Server-mappen og databasen gjør det ikke.
 - Bak en omvendt proxy (IIS, nginx, Azure App Service): send både `/` og `/api/` videre til Node-serveren, og
   sett miljøvariabelen `TRUST_PROXY=1`. Uten den ser serveren bare proxyens adresse, og hele kontoret deler én
@@ -40,12 +43,16 @@ Det samme gjelder verktøyene: `powershell -File tools/node.ps1 tools/simulate.j
 «NEI», pakker bare filene serveren trenger, prøvestarter pakken og sender den til Azure.
 
 - I Azure: Linux App Service (Basic B1 eller høyere, Node 22 LTS, **én instans**), med innstillingene
-  `DATA_DIR=/home/data`, `TRUST_PROXY=1` og `SCM_DO_BUILD_DURING_DEPLOYMENT=false`, oppstartskommandoen
-  `node server/server.js` og «Always On» slått på. `/home` er den varige disken. Kodemappen byttes ut ved hver
-  utrulling, så topplisten må ikke ligge der.
+  `DATA_DIR=/home/data`, `STORE=json`, `TRUST_PROXY=1` og `SCM_DO_BUILD_DURING_DEPLOYMENT=false`,
+  oppstartskommandoen `node server/server.js`, og «Always On» og «HTTPS Only» slått på. `/home` er den varige
+  disken. Kodemappen byttes ut ved hver utrulling, så topplisten må ikke ligge der. Topplisten er de to filene i
+  `/home/data`. Kopier dem for å ta sikkerhetskopi.
 - I GitHub: variabelen `AZURE_WEBAPP_NAME` og hemmelighetene `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` og
   `AZURE_SUBSCRIPTION_ID` (innlogging med OIDC, ingen passord lagres).
-- Bare internt: privat endepunkt i nettverket VPN-et når, eget internt domenenavn med sertifikat, og en
+- Eget domenenavn: en `CNAME`-oppføring fra navnet (for eksempel `spill`) til `<app>.azurewebsites.net` og en
+  `TXT`-oppføring `asuid.spill` med verifiserings-ID-en fra «Custom domains» i Azure. Legg så til domenet der og
+  velg «App Service Managed Certificate», som er gratis og fornyer seg selv.
+- Bare internt (valgfritt): privat endepunkt i nettverket VPN-et når, eget internt domenenavn med eget sertifikat, og en
   DNS-oppføring internt som peker på endepunktet. Da blir også utrullingssiden privat. Enten får den egne
   tilgangsregler, eller så kjører jobben på en egen GitHub-runner inne i nettverket (variabelen `DEPLOY_RUNNER`).
 - Trinn for trinn står i [README.md](README.md) under «Azure App Service».

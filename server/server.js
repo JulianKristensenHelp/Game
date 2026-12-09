@@ -6,6 +6,7 @@
 //   PORT=8080 node server/server.js  → different port
 //   DATA_DIR=/home/data              → where the leaderboard database is stored
 //   TRUST_PROXY=1                    → behind a reverse proxy: rate-limit per X-Forwarded-For address
+//   STORE=json                       → plain JSON files instead of SQLite (for a data folder on a network share)
 //
 // API:
 //   GET  /api/leaderboard?date=YYYY-MM-DD&name=Kari  → { date, top: [...], own, count }
@@ -26,6 +27,9 @@ const DATA_FOLDER = process.env.DATA_DIR || path.join(FOLDER, 'data');
 // Set TRUST_PROXY=1 only when the server sits behind a reverse proxy that appends the caller's address to
 // X-Forwarded-For (Azure App Service, nginx, IIS). Without it the header is ignored, since anyone can send it.
 const TRUST_PROXY = /^(1|true)$/i.test(process.env.TRUST_PROXY || '');
+// STORE=json keeps the leaderboard in plain JSON files instead of SQLite. Use it where the data folder is a network
+// share (Azure App Service's /home): SQLite's file locking is not reliable there. Default: SQLite, JSON as fallback.
+const STORE_KIND = (process.env.STORE || '').toLowerCase() === 'json' ? 'json' : 'sqlite';
 const T = CONFIG.leaderboard;
 
 /** Today's date in Norwegian time – the leaderboard resets at midnight in Norway. */
@@ -135,7 +139,25 @@ async function makeSqliteStore() {
 /** Field names used by the JSON file in older versions. */
 const OLD_FIELDS = { navn: 'name', tid: 'time', hjulpne: 'helped', maksMult: 'maxMult', karakter: 'character' };
 
-/** Fallback: simple JSON file, if SQLite is not available in this Node version. @returns {Store} */
+/**
+ * Replaces a data file in one step: the text goes to a temporary file that is then renamed over the real one, so a
+ * restart in the middle of a write leaves the old file intact instead of half a file.
+ * @param {string} file
+ * @param {string} text
+ */
+function writeFileWhole(file, text) {
+  const temp = `${file}.tmp`;
+  fs.writeFileSync(temp, text);
+  try {
+    fs.renameSync(temp, file);
+  } catch {
+    // The file is held open by something else (virus scanner, file sync): write it directly instead
+    fs.writeFileSync(file, text);
+    fs.rmSync(temp, { force: true });
+  }
+}
+
+/** Plain JSON files: chosen with STORE=json, and the fallback if SQLite is not available in this Node version. @returns {Store} */
 function makeFileStore() {
   fs.mkdirSync(DATA_FOLDER, { recursive: true });
   const file = renameOldDataFile('toppliste.json', 'leaderboard.json');
@@ -147,7 +169,7 @@ function makeFileStore() {
   } catch {
     /* new file */
   }
-  const write = () => fs.writeFileSync(file, JSON.stringify(data));
+  const write = () => writeFileWhole(file, JSON.stringify(data));
   // Endringsprompt 13: the anonymous runs live in their own file (a plain list)
   const runsFile = path.join(DATA_FOLDER, 'runs.json');
   /** @type {Run[]} */
@@ -161,7 +183,7 @@ function makeFileStore() {
     type: 'JSON-fil',
     saveRun(r) {
       runs.push(r);
-      fs.writeFileSync(runsFile, JSON.stringify(runs));
+      writeFileWhole(runsFile, JSON.stringify(runs));
     },
     runs: (date) => (date ? runs.filter((r) => r.date === date) : runs),
     getDay: (date) => Object.values(data[date] || {}).sort((a, b) => b.score - a.score || b.time - a.time),
@@ -181,11 +203,15 @@ function makeFileStore() {
 
 /** @type {Store} */
 let store;
-try {
-  store = await makeSqliteStore();
-} catch (error) {
-  console.warn('SQLite er ikke tilgjengelig, bruker JSON-fil i stedet:', /** @type {any} */ (error)?.message);
+if (STORE_KIND === 'json') {
   store = makeFileStore();
+} else {
+  try {
+    store = await makeSqliteStore();
+  } catch (error) {
+    console.warn('SQLite er ikke tilgjengelig, bruker JSON-fil i stedet:', /** @type {any} */ (error)?.message);
+    store = makeFileStore();
+  }
 }
 
 // ---------- Validation (simple protection against cheating) ----------
