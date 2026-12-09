@@ -47,8 +47,9 @@ Det samme gjelder verktøyene: `powershell -File tools/node.ps1 tools/simulate.j
   oppstartskommandoen `node server/server.js`, og «Always On» og «HTTPS Only» slått på. `/home` er den varige
   disken. Kodemappen byttes ut ved hver utrulling, så topplisten må ikke ligge der. Topplisten er de to filene i
   `/home/data`. Kopier dem for å ta sikkerhetskopi.
-- I GitHub: variabelen `AZURE_WEBAPP_NAME` og hemmelighetene `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` og
-  `AZURE_SUBSCRIPTION_ID` (innlogging med OIDC, ingen passord lagres).
+- I GitHub, på selve repoet (ikke under «Environments»): variabelen `AZURE_WEBAPP_NAME` og hemmelighetene
+  `AZURE_TENANT_ID` og `AZURE_SUBSCRIPTION_ID`. Innloggingen bruker organisasjonens hemmeligheter `ACR_CLIENT_ID`
+  og `ACR_CLIENT_SECRET`, som må være delt med repoet. Den kontoen må ha rollen «Website Contributor» på appen.
 - Eget domenenavn: en `CNAME`-oppføring fra navnet (for eksempel `spill`) til `<app>.azurewebsites.net` og en
   `TXT`-oppføring `asuid.spill` med verifiserings-ID-en fra «Custom domains» i Azure. Legg så til domenet der og
   velg «App Service Managed Certificate», som er gratis og fornyer seg selv.

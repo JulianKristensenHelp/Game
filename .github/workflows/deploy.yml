@@ -1,8 +1,10 @@
 # Deploys the game to Azure App Service on every push to main.
 #
 # One-time setup (see "Azure App Service" in README.md):
-#   Repository variables: AZURE_WEBAPP_NAME (required), DEPLOY_RUNNER (optional, label of a self-hosted runner)
-#   Repository secrets:   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC login, no password stored)
+#   Repository variables:  AZURE_WEBAPP_NAME (required), DEPLOY_RUNNER (optional, label of a self-hosted runner)
+#   Repository secrets:    AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   Organization secrets:  ACR_CLIENT_ID, ACR_CLIENT_SECRET (the service principal that deploys; it needs the
+#                          Website Contributor role on the web app, and the secrets must be shared with this repo)
 name: Deploy to Azure
 
 on:
@@ -12,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write # OIDC token for azure/login
 
 # Never run two deploys at once; a newer push waits for the one in progress.
 concurrency:
@@ -65,11 +66,10 @@ jobs:
           curl -fsS http://localhost:3999/api/stats > /dev/null
           curl -fsS http://localhost:3999/api/leaderboard
 
+      # Service principal login with the organization's client ID and client secret.
       - uses: azure/login@v3
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          creds: '{"clientId":"${{ secrets.ACR_CLIENT_ID }}","clientSecret":"${{ secrets.ACR_CLIENT_SECRET }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}"}'
 
       - uses: azure/webapps-deploy@v3
         with:

@@ -209,9 +209,8 @@ One-time setup in Azure:
    `node server/server.js`. Turn on Always On and HTTPS Only.
    `STORE=json` matters: `/home` is a network share, and SQLite's file locking is not reliable on it. With plain
    JSON files no database is involved at all.
-3. Create an app registration (or user-assigned managed identity) with a **federated credential** for this
-   repository and branch `main` (`repo:<owner>/<repo>:ref:refs/heads/main`), and give it the
-   *Website Contributor* role on the web app.
+3. Give the service principal behind the organization secrets `ACR_CLIENT_ID` / `ACR_CLIENT_SECRET` the
+   *Website Contributor* role on the web app (Access control (IAM) → Add role assignment).
 4. Custom domain (for example `spill.example.no`). In the web app, open **Custom domains → Add custom domain**
    and copy the *Custom Domain Verification ID*. In the domain's public DNS zone add:
 
@@ -231,11 +230,15 @@ One-time setup in GitHub (Settings → Secrets and variables → Actions):
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Variable | `AZURE_WEBAPP_NAME` | Name of the web app |
-| Secret | `AZURE_CLIENT_ID` | Client ID of the app registration / managed identity |
-| Secret | `AZURE_TENANT_ID` | Entra tenant ID |
-| Secret | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the web app |
-| Variable | `DEPLOY_RUNNER` | Optional. Label of a self-hosted Linux runner (see below) |
+| Repository variable | `AZURE_WEBAPP_NAME` | Name of the web app |
+| Repository secret | `AZURE_TENANT_ID` | Entra tenant ID |
+| Repository secret | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the web app |
+| Organization secret | `ACR_CLIENT_ID`, `ACR_CLIENT_SECRET` | Already exist. Make sure they are shared with this repository |
+| Repository variable | `DEPLOY_RUNNER` | Optional. Label of a self-hosted Linux runner (see below) |
+
+These are repository-level values, not environment ones: the job does not name a GitHub environment, so
+environment secrets and variables are not read. When the client secret is rotated in the organization, the
+deploy keeps working as long as the organization secret is updated.
 
 **The deploy has to reach the app's deployment site (`<app>.scm.azurewebsites.net`).** With a public app this
 just works. A private endpoint (step 5) makes that site private too, so GitHub's own runners cannot deploy to it.
