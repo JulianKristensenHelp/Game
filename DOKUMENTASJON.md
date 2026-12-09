@@ -31,7 +31,24 @@ Det samme gjelder verktøyene: `powershell -File tools/node.ps1 tools/simulate.j
 - Topplisten lagres i `server/data/leaderboard.db` (SQLite). Mappen kan flyttes med `DATA_DIR`.
   **Ikke legg databasen i en OneDrive-/SharePoint-synkronisert mappe** – synkroniseringen kan låse fila.
 - Bare `index.html`, `css/`, `js/` og `fonts/` ligger åpent på nett. Server-mappen og databasen gjør det ikke.
-- Bak en omvendt proxy (IIS, nginx): send både `/` og `/api/` videre til Node-serveren.
+- Bak en omvendt proxy (IIS, nginx, Azure App Service): send både `/` og `/api/` videre til Node-serveren, og
+  sett miljøvariabelen `TRUST_PROXY=1`. Uten den ser serveren bare proxyens adresse, og hele kontoret deler én
+  grense for innsendinger per minutt. Sett den bare når det faktisk står en proxy foran.
+
+**Azure App Service med automatisk utrulling:** hver push til `main` på GitHub ruller ut spillet
+(`.github/workflows/deploy.yml`). Jobben kjører først simulatoren og stopper hvis en determinisme-sjekk svarer
+«NEI», pakker bare filene serveren trenger, prøvestarter pakken og sender den til Azure.
+
+- I Azure: Linux App Service (Basic B1 eller høyere, Node 22 LTS, **én instans**), med innstillingene
+  `DATA_DIR=/home/data`, `TRUST_PROXY=1` og `SCM_DO_BUILD_DURING_DEPLOYMENT=false`, oppstartskommandoen
+  `node server/server.js` og «Always On» slått på. `/home` er den varige disken. Kodemappen byttes ut ved hver
+  utrulling, så topplisten må ikke ligge der.
+- I GitHub: variabelen `AZURE_WEBAPP_NAME` og hemmelighetene `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` og
+  `AZURE_SUBSCRIPTION_ID` (innlogging med OIDC, ingen passord lagres).
+- Bare internt: privat endepunkt i nettverket VPN-et når, eget internt domenenavn med sertifikat, og en
+  DNS-oppføring internt som peker på endepunktet. Da blir også utrullingssiden privat. Enten får den egne
+  tilgangsregler, eller så kjører jobben på en egen GitHub-runner inne i nettverket (variabelen `DEPLOY_RUNNER`).
+- Trinn for trinn står i [README.md](README.md) under «Azure App Service».
 
 **Bare statiske filer:** `index.html`, `css/`, `js/` og `fonts/` kan legges på hvilken som helst webserver.
 Spillet virker da fullt ut, men viser «Topplisten er utilgjengelig» til `api/toppliste` og `api/score`

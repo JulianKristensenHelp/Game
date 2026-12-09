@@ -1,5 +1,21 @@
 # Endringslogg
 
+## Versjon 8.0.2 – 9. desember 2026 (utrulling til Azure)
+
+Bygget på versjon 8.0.1. Spillet er uendret. Bare serveren og utrullingen er berørt.
+
+### Rettet
+- **Grensen for innsendinger gjaldt hele kontoret bak en proxy.** Serveren talte innsendinger per adresse på
+  tilkoblingen, og bak en omvendt proxy (Azure App Service, IIS, nginx) er det proxyens adresse for alle. Med
+  `TRUST_PROXY=1` leser serveren nå avsenderen fra `X-Forwarded-For`. Bare den siste adressen i lista brukes, for
+  det er den proxyen selv la til. Resten kan avsenderen ha diktet opp. Uten innstillingen er alt som før.
+  Gjelder både poeng til topplisten (`/api/score`) og de anonyme rundene til statistikken (`/api/run`).
+
+### Nytt
+- **Automatisk utrulling til Azure App Service** ved push til `main` (`.github/workflows/deploy.yml`). Jobben
+  kjører simulatoren og stopper hvis en determinisme-sjekk svarer «NEI», pakker bare filene serveren trenger,
+  prøvestarter pakken og ruller den ut. Oppsettet er beskrevet i README og DOKUMENTASJON.
+
 ## Versjon 8.0.1 – 7. desember 2026 (elite-advokatene lettere å skille)
 
 Etter at figurene ble sammenlignet med bildene de bygger på, var flere for like i spillet. Bare utseendet er endret

@@ -164,6 +164,7 @@ powershell -ExecutionPolicy Bypass -File start.ps1
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
 | `DATA_DIR` | `server/data` | Where the leaderboard database (`leaderboard.db`) is stored |
+| `TRUST_PROXY` | off | Set to `1` behind a reverse proxy, so submissions are rate-limited per caller (last `X-Forwarded-For` entry) instead of per proxy |
 
 Example: `PORT=8080 DATA_DIR=/var/lib/hds node server/server.js`
 
@@ -185,10 +186,51 @@ as a systemd service, Windows service or `pm2`), and share the URL. The server d
 the leaderboard API.
 
 - Only `index.html`, `css/`, `js/` and `fonts/` are served publicly. The server code and database are not.
-- Behind a reverse proxy (nginx, IIS, Caddy), forward both `/` and `/api/` to the Node server.
+- Behind a reverse proxy (nginx, IIS, Caddy), forward both `/` and `/api/` to the Node server and set
+  `TRUST_PROXY=1`. Otherwise every player shares the proxy's address and the whole office shares one rate limit.
+  Only set it when a proxy really is in front: the header is trusted as-is.
 - Keep `DATA_DIR` on a normal local disk, not in a OneDrive/Dropbox-synced folder, because syncing can lock SQLite files.
 - The server rejects unrealistic scores and rate-limits submissions. This is light anti-cheat meant for a
   friendly internal competition.
+
+### Azure App Service (automatic deploy from GitHub)
+
+`.github/workflows/deploy.yml` deploys every push to `main`. It runs the simulator (a `NEI` from a determinism
+check stops the deploy), stages only the runtime files (`index.html`, `package.json`, `css/`, `js/`, `fonts/`,
+`assets/`, `video/`, `server/`), smoke-tests that package and pushes it to the web app.
+
+One-time setup in Azure:
+
+1. Create a **Linux** App Service on Basic B1 or higher with the **Node 22 LTS** stack. Keep it at one instance:
+   the leaderboard is a local SQLite file and the rate limiter lives in memory.
+2. App settings: `DATA_DIR=/home/data` (the persistent share; the code folder is replaced on every deploy),
+   `TRUST_PROXY=1` and `SCM_DO_BUILD_DURING_DEPLOYMENT=false`. Startup command: `node server/server.js`.
+   Turn on Always On.
+3. Create an app registration (or user-assigned managed identity) with a **federated credential** for this
+   repository and branch `main` (`repo:<owner>/<repo>:ref:refs/heads/main`), and give it the
+   *Website Contributor* role on the web app.
+4. For internal-only access, add a private endpoint in the VNet the office VPN reaches, add the internal host
+   name as a custom domain with a certificate, and point internal DNS at the private endpoint.
+
+One-time setup in GitHub (Settings → Secrets and variables → Actions):
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `AZURE_WEBAPP_NAME` | Name of the web app |
+| Secret | `AZURE_CLIENT_ID` | Client ID of the app registration / managed identity |
+| Secret | `AZURE_TENANT_ID` | Entra tenant ID |
+| Secret | `AZURE_SUBSCRIPTION_ID` | Subscription that holds the web app |
+| Variable | `DEPLOY_RUNNER` | Optional. Label of a self-hosted Linux runner (see below) |
+
+**The deploy has to reach the app's deployment site (`<app>.scm.azurewebsites.net`).** A private endpoint makes
+that site private too, so GitHub's own runners cannot deploy to it. Pick one:
+
+- Keep public network access enabled, set the main site's access restrictions to deny everything, and give the
+  *Advanced tool site* its own rules that allow the deploy. Players still only get in through the private endpoint.
+- Or run the job on a self-hosted Linux runner inside the network and set `DEPLOY_RUNNER` to its label.
+
+After the first deploy, check the log stream for `Toppliste-lagring: SQLite (/home/data)`. If it says `JSON-fil`,
+the Node version on the app is too old for built-in SQLite.
 
 **Static hosting only:** `index.html`, `css/`, `js/` and `fonts/` can go on any static host. For example,
 `python -m http.server` works for local testing. The game is fully playable, but it shows "Topplisten er

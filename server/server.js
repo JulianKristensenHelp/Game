@@ -4,6 +4,8 @@
 //
 //   node server/server.js            → http://localhost:3000
 //   PORT=8080 node server/server.js  → different port
+//   DATA_DIR=/home/data              → where the leaderboard database is stored
+//   TRUST_PROXY=1                    → behind a reverse proxy: rate-limit per X-Forwarded-For address
 //
 // API:
 //   GET  /api/leaderboard?date=YYYY-MM-DD&name=Kari  → { date, top: [...], own, count }
@@ -21,6 +23,9 @@ const FOLDER = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(FOLDER, '..');
 const PORT = Number(process.env.PORT || 3000);
 const DATA_FOLDER = process.env.DATA_DIR || path.join(FOLDER, 'data');
+// Set TRUST_PROXY=1 only when the server sits behind a reverse proxy that appends the caller's address to
+// X-Forwarded-For (Azure App Service, nginx, IIS). Without it the header is ignored, since anyone can send it.
+const TRUST_PROXY = /^(1|true)$/i.test(process.env.TRUST_PROXY || '');
 const T = CONFIG.leaderboard;
 
 /** Today's date in Norwegian time – the leaderboard resets at midnight in Norway. */
@@ -239,6 +244,26 @@ function validate(body) {
   };
 }
 
+/**
+ * The address the rate limit counts per. Behind a proxy every connection comes from the proxy itself, so with
+ * TRUST_PROXY the caller is read from X-Forwarded-For instead. Only the last entry is used: that is the one the
+ * proxy appended, while everything before it was sent by the client and can be made up.
+ * @param {string | undefined} socketAddress
+ * @param {string | string[] | undefined} forwardedFor
+ * @param {boolean} trustProxy
+ */
+function clientAddress(socketAddress, forwardedFor, trustProxy) {
+  const direct = socketAddress || '?';
+  if (!trustProxy) return direct;
+  const last = String(forwardedFor || '').split(',').pop()?.trim() || '';
+  if (!last) return direct;
+  // Azure App Service adds the port: «10.0.0.4:51234» or «[2001:db8::1]:51234»
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(last);
+  if (bracketed) return bracketed[1];
+  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/.exec(last);
+  return v4 ? v4[1] : last;
+}
+
 /** Limits the number of submissions per minute per address. */
 const submissions = new Map();
 /** @param {string} ip @param {Map<string, number[]>} [map] @param {number} [max] */
@@ -395,7 +420,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, leaderboard(dateOslo(), url.searchParams.get('name') || ''));
     }
     if (urlPath === '/api/score' && req.method === 'POST') {
-      const ip = req.socket.remoteAddress || '?';
+      const ip = clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY);
       if (tooMany(ip)) return json(res, 429, { error: 'For mange innsendinger. Vent et minutt og prøv igjen.' });
       let body;
       try {
@@ -412,7 +437,7 @@ const server = http.createServer(async (req, res) => {
     }
     // Endringsprompt 13: anonymous runs in, counted statistics out
     if (urlPath === '/api/run' && req.method === 'POST') {
-      if (tooMany(req.socket.remoteAddress || '?', runLimit, S.maxRunsPerMinute)) return json(res, 429, { error: 'For mange innsendinger.' });
+      if (tooMany(clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY), runLimit, S.maxRunsPerMinute)) return json(res, 429, { error: 'For mange innsendinger.' });
       let body;
       try {
         body = JSON.parse(String(await readBody(req, 4000)));
@@ -472,4 +497,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`«Har du prøvd å skru den av og på?» kjører på http://localhost:${PORT}`);
   console.log(`Toppliste-lagring: ${store.type} (${DATA_FOLDER})`);
+  if (TRUST_PROXY) console.log('Stoler på X-Forwarded-For fra proxyen (TRUST_PROXY).');
 });

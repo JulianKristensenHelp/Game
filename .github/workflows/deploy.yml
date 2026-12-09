@@ -1,0 +1,74 @@
+# Deploys the game to Azure App Service on every push to main.
+#
+# One-time setup (see "Azure App Service" in README.md):
+#   Repository variables: AZURE_WEBAPP_NAME (required), DEPLOY_RUNNER (optional, label of a self-hosted runner)
+#   Repository secrets:   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC login, no password stored)
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for azure/login
+
+# Never run two deploys at once; a newer push waits for the one in progress.
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # GitHub's own runners cannot reach an app whose deployment (SCM) site is private.
+    # Set the DEPLOY_RUNNER variable to a self-hosted Linux runner inside the network in that case.
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The determinism and bot checks gate the deploy: a broken shift never reaches the office.
+      # The simulator prints JA/NEI per check and always exits 0, so a NEI is what fails the job.
+      - name: Simulate
+        run: |
+          npm run simulate | tee simulate.log
+          if grep -qw NEI simulate.log; then
+            echo "::error::A determinism check answered NEI"
+            exit 1
+          fi
+
+      # Only what the server needs at runtime: no tools, docs or knowledge graph.
+      - name: Stage package
+        run: |
+          mkdir package
+          cp -r index.html package.json css js fonts assets video server package/
+          rm -rf package/server/data
+
+      - name: Smoke test the package
+        working-directory: package
+        run: |
+          PORT=3999 DATA_DIR="$RUNNER_TEMP/smoke-data" node server/server.js &
+          trap 'kill $!' EXIT
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS http://localhost:3999/api/leaderboard > /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://localhost:3999/ > /dev/null
+          curl -fsS http://localhost:3999/js/config.js > /dev/null
+          curl -fsS http://localhost:3999/api/leaderboard
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: package
