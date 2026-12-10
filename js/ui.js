@@ -1037,5 +1037,41 @@ export function bindSettings(settings, help) {
   document.addEventListener('fullscreenchange', () => {
     full.checked = help.isFullscreen();
   });
-  return show;
+
+  // Hidden joke (version 8.0.4): enough taps on the heading type a line out under it, and a rubber duck hops in after
+  // the last letter. Text and numbers are in CONFIG.easterEggs.developer. Nothing is saved, and it starts over every
+  // time the settings are opened.
+  const egg = CONFIG.easterEggs.developer;
+  const eggLine = el('settingsEgg');
+  const typed = make('span', ''), untyped = make('span', 'untyped');
+  const duck = iconElement('duck', 'icon eggDuck');
+  eggLine.append(typed, untyped, duck);
+  let taps = 0, eggTimer = 0;
+  const typeEgg = (letters) => {
+    typed.textContent = egg.text.slice(0, letters);
+    untyped.textContent = egg.text.slice(letters);
+    if (letters < egg.text.length) {
+      eggTimer = window.setTimeout(() => typeEgg(letters + 1), egg.letterMs);
+      return;
+    }
+    duck.classList.add('shown');
+    if (!settings.v.fewerFlashes) duck.classList.add('hop');
+  };
+  const resetEgg = () => {
+    window.clearTimeout(eggTimer);
+    taps = 0;
+    eggLine.hidden = true;
+    duck.classList.remove('shown', 'hop');
+  };
+  el('settingsTitle').addEventListener('click', () => {
+    taps++;
+    if (taps !== egg.taps) return;
+    eggLine.hidden = false;
+    typeEgg(settings.v.fewerFlashes ? egg.text.length : 0);
+  });
+
+  return () => {
+    resetEgg();
+    show();
+  };
 }

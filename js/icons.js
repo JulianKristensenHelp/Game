@@ -625,6 +625,23 @@ const DRAW = {
     r.rect(2, 7, 12, 2, C.GRAY);
     r.rect(7, 10, 2, 3, C.NEAR_BLACK);
   },
+  duck: (r) => {
+    // rubber duck seen from the side (the hidden joke in the settings, version 8.0.4)
+    r.stamp([
+      '......YYYY....',
+      '.....YWYYYY...',
+      '.....YYYKYYOO.',
+      '.....YYYYYYOOO',
+      '.....YYYYYY...',
+      'Y.....YYYY....',
+      'YY..YYYYYYY...',
+      'YYYYYYYYYYYY..',
+      'YYYyyyyyYYYY..',
+      'YYYYyyyYYYYY..',
+      '.YYYYYYYYYY...',
+      '..yyyyyyyy....',
+    ], 1, 2, { Y: C.YELLOW, y: C.DARK_YELLOW, O: C.ORANGE, K: C.NEAR_BLACK, W: C.WHITE });
+  },
   empty: () => {},
 };
 

@@ -364,6 +364,24 @@ canvas.portrait { image-rendering: pixelated; image-rendering: crisp-edges; back
 .settingsSection legend { float: left; padding: 0.3em 0; margin-right: 1em; }
 .settingsSection input[type=range] { width: 14em; max-width: 50vw; accent-color: var(--primary); height: 1.5em; }
 .settingsSection output { color: var(--primary-dark); margin-left: 0.5em; }
+/* Version 8.0.4: seven taps on the heading type a hidden line under it. The heading must not look clickable, and
+   quick taps must not select its text or zoom the page. The letters not typed yet are invisible but keep their
+   place, so the menu does not move while the line is typed. The rubber duck after the last letter works the same
+   way: it has its place from the start and hops in when the line is done (no hop with reduced flashing). The duck
+   takes no room in the line (its right margin cancels its width) and sits in the padding on the right instead, so
+   it always follows the last letter and never ends up alone on a line of its own. */
+#settingsTitle { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.settingsEgg { margin: -0.3em 0 0.6em; padding-right: 1.8em; font-size: 0.85em; color: var(--primary-dark); }
+.settingsEgg .untyped { visibility: hidden; }
+.settingsEgg .eggDuck { width: 1.5em; height: 1.5em; margin: 0 -1.8em 0 0.3em; vertical-align: -0.35em; visibility: hidden; }
+.settingsEgg .eggDuck.shown { visibility: visible; }
+.settingsEgg .eggDuck.hop { animation: duckHop 0.45s ease-out; }
+@keyframes duckHop {
+  0% { transform: translateY(-1.4em); opacity: 0; }
+  55% { transform: translateY(0); opacity: 1; }
+  75% { transform: translateY(-0.35em); }
+  100% { transform: translateY(0); }
+}
 .options { display: flex; flex-wrap: wrap; gap: 0.4em; justify-content: flex-end; }
 .options label { cursor: pointer; }
 .options input { position: absolute; opacity: 0; pointer-events: none; }

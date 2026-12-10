@@ -94,6 +94,16 @@ delene.
 Uansett spillstørrelse og skjerm ser alle nøyaktig like stort område av kartet (640 × 360 piksler).
 Er skjermen ikke 16:9, fylles kantene med en rolig ramme. «Tilbakestill til standard» setter alt tilbake.
 
+**Påskeegg (versjon 8.0.4).** Trykk sju ganger på overskriften «Innstillinger». Da skrives «Gratulerer, du er nå
+forfremmet til IT-utvikler» ut under den, bokstav for bokstav, og en liten badeand i pikselgrafikk hopper inn
+etter siste bokstav. Det er ingen hint, og overskriften ser ikke ut som noe man kan trykke på.
+- Linja står til du går ut av innstillingene. Neste gang du åpner dem, er den borte, og du kan gjøre det igjen.
+- Med «Reduserte blinkeffekter» på kommer hele linja og anda med en gang, uten hopp.
+- Anda er tegnet i koden som ikonet `duck` i `js/icons.js`.
+- Det virker med mus og berøring. Det kan ikke gjøres med bare tastatur.
+- Ingenting lagres, og vakta, poengene og topplisten påvirkes ikke.
+- Teksten, antall trykk og skrivefarten står i `CONFIG.easterEggs.developer`.
+
 ## De fire spillbare karakterene
 
 Etter «Start vakt» velger spilleren først én av fire karakterer fra IT-avdelingen og deretter en av karakterens

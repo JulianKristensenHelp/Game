@@ -437,6 +437,16 @@ export const CONFIG = {
   },
 
   /**
+   * HIDDEN JOKES (version 8.0.4). They only show text; nothing is saved, and the shift is never affected.
+   * developer: «taps» clicks or taps on the «Innstillinger» heading type «text» out under it, one letter every
+   * «letterMs» milliseconds (all at once with reduced flashing), and a pixel rubber duck hops in after the last
+   * letter. It is gone the next time the settings are opened.
+   */
+  easterEggs: {
+    developer: { taps: 7, text: 'Gratulerer, du er nå forfremmet til IT-utvikler', letterMs: 35 },
+  },
+
+  /**
    * Endringsprompt 11: the intro video («Slik spiller du»). The file is only loaded when it is shown, so it never
    * slows the start of the game. askKey = remembered locally once the player has answered the first-time question.
    */

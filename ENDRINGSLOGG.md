@@ -1,5 +1,18 @@
 # Endringslogg
 
+## Versjon 8.0.4 – 10. desember 2026 (påskeegg i innstillingene)
+
+Bygget på versjon 8.0.3. Bare innstillingsmenyen er berørt. Ingen tall i spillet og ingen spilleregler er endret.
+
+### Nytt
+- **Påskeegg i innstillingene.** Sju trykk på overskriften «Innstillinger» skriver ut «Gratulerer, du er nå
+  forfremmet til IT-utvikler» under den, bokstav for bokstav. Det er ingen hint.
+  - En liten badeand i pikselgrafikk hopper inn etter siste bokstav.
+  - Linja er borte neste gang innstillingene åpnes, og kan hentes fram igjen.
+  - Med «Reduserte blinkeffekter» på kommer hele linja og anda med en gang, uten hopp.
+  - Ingenting lagres, og vakta og topplisten påvirkes ikke.
+- Teksten, antall trykk og skrivefarten er data i `CONFIG.easterEggs.developer`.
+
 ## Versjon 8.0.3 – 10. desember 2026 (oppsigelsesgrunn på sparken-skjermen)
 
 Bygget på versjon 8.0.2. Bare den svarte skjermen etter jumpscaren er endret. Ingen tall i selve spillet og ingen
