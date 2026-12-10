@@ -1,5 +1,25 @@
 # Endringslogg
 
+## Versjon 8.0.3 – 10. desember 2026 (oppsigelsesgrunn på sparken-skjermen)
+
+Bygget på versjon 8.0.2. Bare den svarte skjermen etter jumpscaren er endret. Ingen tall i selve spillet og ingen
+spilleregler er berørt.
+
+### Nytt
+- **Oppsigelsesgrunn under «DU HAR FÅTT SPARKEN».** Den svarte skjermen sier nå hvorfor vakta er tapt, i mindre,
+  hvit skrift under den røde teksten. Er teksten for bred for skjermen, deles den på linjer som er omtrent like
+  lange.
+  - Nørdic-konsulenten: «Saken til Nørdic-konsulenten ble ikke lukket innen fristen»
+  - Multifunksjonsmonsteret: «Multifunksjonsmonsteret er fortsatt ute av drift»
+  - Anonymous og venninnene: «Anonymous fikk ikke hjelp innen fristen»
+  - Johan: «Hadde ikke et lite minutt til Johan»
+  - Tom for energi: «Gikk tom for energi midt i vakta»
+- Tekstene er data. Hver boss har sin `firedReason` i `CONFIG.bosses`, og resten står i `CONFIG.jumpscare`.
+
+### Endret
+- **Den svarte skjermen står i 5 sekunder** (var 2,98), så det er tid til å lese grunnen. Du kan fortsatt trykke
+  deg videre etter 2 sekunder.
+
 ## Versjon 8.0.2 – 9. desember 2026 (utrulling til Azure)
 
 Bygget på versjon 8.0.1. Spillet er uendret. Bare serveren og utrullingen er berørt.

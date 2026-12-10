@@ -27,6 +27,56 @@ function random() {
   return a[0] / 0x100000000;
 }
 
+/**
+ * The reason shown under «DU HAR FÅTT SPARKEN»: the boss whose countdown ran out, or the energy that did.
+ * @param {string} firedBy the boss type (a key of CONFIG.bosses), or '' when the energy ran out
+ */
+function reasonText(firedBy) {
+  const boss = firedBy ? CONFIG.bosses[firedBy] : null;
+  return boss?.firedReason ?? J.reasonEnergy;
+}
+
+/**
+ * Splits a text into lines no wider than maxWidth (unscaled font pixels), breaking between words. A single word
+ * wider than that gets a line of its own.
+ * @param {string} text
+ * @param {number} maxWidth
+ * @returns {string[]}
+ */
+function wrapText(text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const longer = line ? `${line} ${word}` : word;
+    if (line && textWidth(longer) > maxWidth) {
+      lines.push(line);
+      line = word;
+      continue;
+    }
+    line = longer;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Like wrapText, but the lines come out about equally long: it uses the narrowest width that still gives the same
+ * number of lines, so a text never ends with one or two words alone on the last line.
+ * @param {string} text
+ * @param {number} maxWidth
+ * @returns {string[]}
+ */
+function wrapBalanced(text, maxWidth) {
+  const count = wrapText(text, maxWidth).length;
+  let narrow = Math.ceil(textWidth(text) / count), wide = maxWidth;
+  while (narrow < wide) {
+    const middle = Math.floor((narrow + wide) / 2);
+    if (wrapText(text, middle).length <= count) wide = middle;
+    else narrow = middle + 1;
+  }
+  return wrapText(text, wide);
+}
+
 export class Jumpscare {
   /**
    * @param {HTMLCanvasElement} canvas the overlay (fixed, over the whole window)
@@ -49,7 +99,9 @@ export class Jumpscare {
     /** The frame drawn last (-1 = none yet), so a frame is only drawn (and its shake drawn) once. */
     this.drawn = -2;
     this.thudded = false;
-    this.opt = { jump: true, reduced: false, shake: true };
+    this.opt = { jump: true, reduced: false, shake: true, firedBy: '' };
+    /** The line under the headline (set per start). */
+    this.reason = '';
     /** @type {() => void} */
     this.onDone = () => {};
   }
@@ -63,6 +115,7 @@ export class Jumpscare {
     this.images = { cross, shout, portrait, figure };
     // the red letters are made now too (one small glyph sheet), not on the first frame of the text
     this.font.getSheet(J.textColor);
+    this.font.getSheet(J.reasonColor);
   }
 
   /** Seconds the jump takes (13 × 60 ms). */
@@ -72,11 +125,13 @@ export class Jumpscare {
 
   /**
    * Starts it. jump = false (the «Jumpscare» setting is off): straight to the black screen with the text.
-   * @param {{jump: boolean, reduced: boolean, shake: boolean}} opt
+   * firedBy = the boss type whose countdown ran out, or '' when the energy ran out (decides the reason under the text).
+   * @param {{jump: boolean, reduced: boolean, shake: boolean, firedBy: string}} opt
    * @param {() => void} onDone called when the player may (or does) go on to the end screen
    */
   start(opt, onDone) {
     this.opt = opt;
+    this.reason = reasonText(opt.firedBy);
     this.onDone = onDone;
     this.t = 0;
     this.wait = J.waitMin + (J.waitMax - J.waitMin) * random();
@@ -175,9 +230,20 @@ export class Jumpscare {
       return;
     }
     if (f === 101) {
-      // «DU HAR FÅTT SPARKEN»: big red pixel letters, about two thirds of the screen width
+      // «DU HAR FÅTT SPARKEN»: big red pixel letters, about two thirds of the screen width, with the reason in smaller
+      // letters under it (wrapped into equally long lines when it is too wide). The two are centred as one block.
       const scale = Math.max(1, Math.floor((J.textWidth * W) / textWidth(J.text)));
-      this.font.draw(ctx, J.text, Math.round(W / 2), Math.round(H / 2 - (FONT_H * scale) / 2), J.textColor, scale, null, 'center');
+      const reasonScale = Math.max(1, Math.round(scale * J.reasonSize));
+      const lines = wrapBalanced(this.reason, Math.floor((J.reasonWidth * W) / reasonScale));
+      const lineHeight = FONT_H * reasonScale, gap = Math.round(lineHeight * J.reasonGap);
+      let y = Math.round(H / 2 - (FONT_H * scale + lines.length * (gap + lineHeight)) / 2);
+      this.font.draw(ctx, J.text, Math.round(W / 2), y, J.textColor, scale, null, 'center');
+      y += FONT_H * scale;
+      for (const line of lines) {
+        y += gap;
+        this.font.draw(ctx, line, Math.round(W / 2), y, J.reasonColor, reasonScale, null, 'center');
+        y += lineHeight;
+      }
     }
   }
 }

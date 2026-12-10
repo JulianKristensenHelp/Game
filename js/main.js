@@ -417,7 +417,8 @@ function startJumpscare() {
   lockedResult = { score: game.score, time: game.time, helped: game.helped };
   hudCanvas.style.visibility = 'hidden';
   el('hudButtons').hidden = true;
-  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake }, showEnd);
+  const firedBy = game.fired ? game.fired.type : '';
+  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake, firedBy }, showEnd);
 }
 /** The result as it was when the round ended (debug check that nothing changed it during the jumpscare). */
 let lockedResult = /** @type {{score: number, time: number, helped: number} | null} */ (null);
@@ -1382,10 +1383,11 @@ toStart();
 askIntroFirstTime();
 const debugParam = new URLSearchParams(location.search).get('debug') ?? '';
 if (debugParam === 'karakterer') ui.showCharacterPreview(renderer.fig, jumpscare.images);
-// ?debug=jumpscare: plays the game-over jumpscare right away (over the start screen), then back to the start
+// ?debug=jumpscare: plays the game-over jumpscare right away (over the start screen, with the reason for an empty
+// energy bar), then back to the start
 if (debugParam === 'jumpscare') {
   mode = 'jumpscare';
-  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake }, toStart);
+  jumpscare.start({ jump: settings.v.jumpscare, reduced: settings.v.fewerFlashes, shake: settings.v.shake, firedBy: '' }, toStart);
 }
 // ?debug=boss1 … boss4: straight to that boss (after the figures are made)
 if (/^boss[1-4]$/.test(debugParam)) setTimeout(() => startBossTest(Number(debugParam.slice(4))), 300);

@@ -216,6 +216,7 @@ export const CONFIG = {
    * BOSSES (version 4). They come in a fixed order, and they are mandatory: if the countdown runs out,
    * the player is fired («Du har fått sparken!») and the round ends. The score can still be submitted.
    * Every attack is warned (pose, light or «!») for «tell» seconds before it comes.
+   * Each boss's «firedReason» (version 8.0.3) is shown under «DU HAR FÅTT SPARKEN» when its countdown ran out.
    */
   bosses: {
     /** When each boss arrives (seconds) and which one. */
@@ -251,6 +252,7 @@ export const CONFIG = {
       name: 'Nørdic-konsulenten', short: 'NØRDIC',
       intro: 'Nørdic-konsulenten har ankommet!', line: 'Saken er registrert. Forventet svartid: 3–5 virkedager.',
       happyText: 'Sak lukket!',
+      firedReason: 'Saken til Nørdic-konsulenten ble ikke lukket innen fristen',
       frustration: 1300, speed: 28, radius: 20, damage: 8, points: 2500, deadline: 120,
       /**
        * «Du er nummer 47 i køen»: a ring of small Wi-Fi symbols (Endringsprompt 9, were music notes; «notes» is still
@@ -266,6 +268,7 @@ export const CONFIG = {
       name: 'Multifunksjonsmonsteret', short: 'PRINTER',
       intro: 'Multifunksjonsmonsteret har våknet!', line: 'PAPIRSTOPP I SKUFF 2',
       happyText: 'Utskrift fullført',
+      firedReason: 'Multifunksjonsmonsteret er fortsatt ute av drift',
       frustration: 3400, speed: 24, radius: 22, damage: 9, points: 4000, deadline: 120,
       /** Four colour cartridges (CMYK) in a fan. They land after «flight» seconds and leave an ink puddle. */
       cmyk: { cooldown: 8, speed: 125, flight: 1.3, spread: 0.32, damage: 6, puddleTime: 4, puddleRadius: 16, puddleSlow: 0.3, maxPuddles: 8 },
@@ -284,6 +287,7 @@ export const CONFIG = {
       name: 'Anonymous og venninnene', short: 'ANONYMOUS',
       intro: 'Anonymous og venninnene har ankommet!', line: 'Jeg har vunnet en iPhone! Bare klikk på lenken, vennen!',
       happyText: 'Oi, var det svindel? Takk, vennen!',
+      firedReason: 'Anonymous fikk ikke hjelp innen fristen',
       frustration: 6600, speed: 26, radius: 20, damage: 11, points: 6000, deadline: 120,
       /** The friends: frustration and points as a fraction of Frida's, contact damage, speed factor and follow distance. */
       friends: { count: 2, frustration: 0.15, points: 0.15, damage: 6, speed: 1.5, follow: 28 },
@@ -307,6 +311,7 @@ export const CONFIG = {
       name: 'Johan', short: 'JOHAN', title: 'SISTE BOSS: JOHAN',
       intro: 'SISTE BOSS: JOHAN', line: 'Har du et lite minutt?',
       phaseText: 'Johan tar av seg dressjakka', happyText: 'Bra jobba!',
+      firedReason: 'Hadde ikke et lite minutt til Johan',
       frustration: 9800, speed: 30, radius: 20, damage: 12, points: 15000, deadline: 150,
       /** Second phase from half frustration: faster and attacks more often (cooldown × «cooldowns»). */
       phase2: { at: 0.5, speed: 1.25, cooldowns: 0.75 },
@@ -416,7 +421,15 @@ export const CONFIG = {
     /** Black after the last frame before the text appears. */
     blackGap: 0.12,
     /** «DU HAR FÅTT SPARKEN»: colour, width (fraction of the screen width), how long it stays, and the least before it can be clicked away. */
-    text: 'DU HAR FÅTT SPARKEN', textColor: '#e01b24', textWidth: 0.66, textTime: 2.98, textMin: 2,
+    text: 'DU HAR FÅTT SPARKEN', textColor: '#e01b24', textWidth: 0.66, textTime: 5, textMin: 2,
+    /**
+     * The reason under it (version 8.0.3): the «firedReason» of the boss whose countdown ran out (see CONFIG.bosses),
+     * or «reasonEnergy» when the energy ran out. reasonSize = its letters as a fraction of the headline's,
+     * reasonWidth = the widest a line may be (fraction of the screen width; longer text wraps), reasonGap = the space
+     * above each of its lines (fraction of its own letter height).
+     */
+    reasonEnergy: 'Gikk tom for energi midt i vakta',
+    reasonColor: '#ffffff', reasonSize: 0.45, reasonWidth: 0.8, reasonGap: 0.6,
     /** The jump can be skipped (key, click or tap) after this – it then goes to the text, never straight to the statistics. */
     skipAfter: 0.5,
     /** The hard cap on the loudness of the jumpscare's two sounds (sample peak, before the volume settings). */

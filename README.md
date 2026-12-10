@@ -47,7 +47,8 @@ long as you can, collect tickets, and climb the shared daily leaderboard.
   countdown ran out), the screen cuts to black and the boss Thomas throws himself at you with his arms out.
   - The jump is 13 choppy frames of 60 ms. He starts tilted and starts shouting halfway.
   - It is comic, with no horror effects, and the only sounds are a «svisj» and a «dunk».
-  - Then «DU HAR FÅTT SPARKEN» shows on black before the statistics.
+  - Then «DU HAR FÅTT SPARKEN» shows on black for 5 seconds before the statistics, with the reason under it
+    (v8.0.3): which boss's countdown ran out, or that the energy did.
   - It can be skipped after 0.5 s and turned off in the settings.
   - It never touches the result.
   - `?debug=jumpscare` plays it right away.

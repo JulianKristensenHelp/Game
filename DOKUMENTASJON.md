@@ -715,8 +715,8 @@ andre spill. Det er ment å være morsomt, ikke skummelt.
 | 0,1–0,3 s | Første bilde. Ventetiden varierer litt fra gang til gang |
 | + 0,78 s | Hoppet med de 13 bildene. «Svisj» fra bilde 1 gjennom hoppet, «dunk» på bilde 13 |
 | + 0,12 s | Helt svart |
-| + 2,98 s | «DU HAR FÅTT SPARKEN» i stor, rød pikselskrift (ca. to tredeler av skjermbredden), ingenting annet |
-| ca. 4 s | Slutt-skjermen med statistikken (ca. 3,1 s etter siste bilde) |
+| + 5 s | «DU HAR FÅTT SPARKEN» i stor, rød pikselskrift (ca. to tredeler av skjermbredden), med oppsigelsesgrunnen i mindre, hvit skrift under |
+| ca. 6 s | Slutt-skjermen med statistikken (ca. 5,1 s etter siste bilde) |
 
 Detaljer:
 - **Bildene:** Thomas er alltid sentrert vannrett. Han kommer som helfigur, starter skjevt og retter seg opp, og
@@ -731,7 +731,21 @@ Detaljer:
   statistikken. Teksten må stå i minst 2 sekunder før du kan trykke deg videre.
 - **Ikke** når du avslutter selv fra pausemenyen, og ikke i stresstesten eller bot-testen.
 - **Innstillingen «Jumpscare når du får sparken»** er på som standard. Slår du den av, går spillet rett til den
-  svarte skjermen med teksten, som fortsatt står i ca. 3 sekunder.
+  svarte skjermen med teksten, som fortsatt står i ca. 5 sekunder.
+- **Oppsigelsesgrunnen (versjon 8.0.3)** står under «DU HAR FÅTT SPARKEN» og sier hvorfor vakta er tapt. Den
+  har ikke punktum til slutt. Er den for bred for skjermen, deles den på linjer som er omtrent like lange.
+
+  | Hvorfor vakta er tapt | Tekst |
+  | --- | --- |
+  | Nedtellingen på Nørdic-konsulenten gikk ut | Saken til Nørdic-konsulenten ble ikke lukket innen fristen |
+  | Nedtellingen på Multifunksjonsmonsteret gikk ut | Multifunksjonsmonsteret er fortsatt ute av drift |
+  | Nedtellingen på Anonymous og venninnene gikk ut | Anonymous fikk ikke hjelp innen fristen |
+  | Nedtellingen på Johan gikk ut | Hadde ikke et lite minutt til Johan |
+  | Energien gikk tom | Gikk tom for energi midt i vakta |
+
+  Boss-tekstene står som `firedReason` på hver boss i `CONFIG.bosses`. Teksten
+  for tom energi, fargen og størrelsen står i `CONFIG.jumpscare` (`reasonEnergy`, `reasonColor`,
+  `reasonSize`, `reasonWidth`, `reasonGap`). Bytter en boss navn, må `firedReason` rettes samme sted.
 - **Lyd:** «svisj» og «dunk» lages i koden, uten lydfiler. De følger volum og demping og har et fast tak på
   lydstyrken (`jumpscare.soundCap`). Lyden er av som standard, og jumpscaren virker like godt uten.
 - **Bildene** er oppdragsgivers egne og ligger i `assets/thomas/`:
@@ -740,8 +754,8 @@ Detaljer:
 
   Alle lastes ved oppstart, så det blir ikke noe hakk. Bildet fra endringsprompt 9 (`jumpscare_thomas.png`) er
   fjernet. `forhandsvisning_jumpscare.gif` er bare fasit og ligger ikke i prosjektet.
-- **Test:** <http://localhost:3000/?debug=jumpscare> spiller hoppet med en gang. Thomas vises også i
-  `?debug=karakterer`.
+- **Test:** <http://localhost:3000/?debug=jumpscare> spiller hoppet med en gang, med oppsigelsesgrunnen for tom
+  energi. Thomas vises også i `?debug=karakterer`.
 - **Tallene:** alle tider, størrelser og tabellen over står i `CONFIG.jumpscare`.
 
 ## Introvideoen «Slik spiller du» (endringsprompt 11)
